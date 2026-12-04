@@ -1,0 +1,12 @@
+# CrisisMMD Hugging Face task labels; RTX 3050 4 GB.
+name: crisismmd-local
+seed: 0
+data:
+  use_cib: false
+  crisismmd_share: 1.0
+model:
+  auxiliary_heads: false
+  disabled_heads: [disaster_type]
+optim:
+  batch_size: 2
+  grad_accum: 16

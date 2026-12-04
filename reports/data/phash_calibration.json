@@ -1,0 +1,113 @@
+{
+  "random_pairs_sampled": 999978,
+  "random_pair_histogram": {
+    "0": 5,
+    "2": 2,
+    "4": 1,
+    "10": 2,
+    "12": 3,
+    "14": 30,
+    "16": 198,
+    "18": 916,
+    "20": 4217,
+    "22": 14187,
+    "24": 38859,
+    "26": 82233,
+    "28": 138621,
+    "30": 183846,
+    "32": 193213,
+    "34": 158675,
+    "36": 102596,
+    "38": 52650,
+    "40": 20964,
+    "42": 6706,
+    "44": 1638,
+    "46": 353,
+    "48": 56,
+    "50": 6,
+    "54": 1
+  },
+  "tail_fit": {
+    "distances": [
+      14,
+      16,
+      18,
+      20
+    ],
+    "ratio_per_2_bits": 0.19
+  },
+  "per_distance": {
+    "0": {
+      "linked": 2610,
+      "expected_chance": 0.2,
+      "est_precision": 1.0
+    },
+    "2": {
+      "linked": 402,
+      "expected_chance": 1.2,
+      "est_precision": 0.997
+    },
+    "4": {
+      "linked": 331,
+      "expected_chance": 5.9,
+      "est_precision": 0.982
+    },
+    "6": {
+      "linked": 530,
+      "expected_chance": 30.4,
+      "est_precision": 0.943
+    },
+    "8": {
+      "linked": 590,
+      "expected_chance": 156.5,
+      "est_precision": 0.735
+    },
+    "10": {
+      "linked": 1044,
+      "expected_chance": 804.1,
+      "est_precision": 0.23
+    },
+    "12": {
+      "linked": 3192,
+      "expected_chance": 4132.5,
+      "est_precision": 0.0
+    }
+  },
+  "cumulative": {
+    "0": {
+      "linked": 2610,
+      "expected_chance": 0.2,
+      "est_precision": 1.0
+    },
+    "2": {
+      "linked": 3012,
+      "expected_chance": 1.4,
+      "est_precision": 1.0
+    },
+    "4": {
+      "linked": 3343,
+      "expected_chance": 7.3,
+      "est_precision": 0.998
+    },
+    "6": {
+      "linked": 3873,
+      "expected_chance": 37.7,
+      "est_precision": 0.99
+    },
+    "8": {
+      "linked": 4463,
+      "expected_chance": 194.2,
+      "est_precision": 0.956
+    },
+    "10": {
+      "linked": 5507,
+      "expected_chance": 998.3,
+      "est_precision": 0.819
+    },
+    "12": {
+      "linked": 8699,
+      "expected_chance": 5130.8,
+      "est_precision": 0.41
+    }
+  }
+}
