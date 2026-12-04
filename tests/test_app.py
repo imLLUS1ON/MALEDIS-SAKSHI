@@ -231,10 +231,10 @@ def test_presentation_chart_reads_frozen_three_seed_report():
     from sakshi.app import web_server
 
     assert web_server._headline_metrics() == [
-        {"label": "Informativeness", "value": 0.919},
-        {"label": "Humanitarian", "value": 0.822},
-        {"label": "Disaster type", "value": 0.856},
-        {"label": "Severity · DMD", "value": 0.443},
+        {"label": "Informativeness", "value": 0.918},
+        {"label": "Humanitarian", "value": 0.824},
+        {"label": "Disaster type", "value": 0.854},
+        {"label": "Severity · DMD", "value": 0.432},
     ]
 
 

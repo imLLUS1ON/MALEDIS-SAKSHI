@@ -48,39 +48,39 @@
   "labels_by_split": {
     "y_informative": {
       "dev": {
-        "informative": 2410,
-        "not_informative": 1360
+        "informative": 1865,
+        "not_informative": 809
       },
       "test": {
-        "informative": 3777,
-        "not_informative": 1806
+        "informative": 2983,
+        "not_informative": 1045
       },
       "train": {
-        "informative": 4934,
-        "not_informative": 3795
+        "informative": 3583,
+        "not_informative": 2423
       }
     },
     "y_humanitarian": {
       "dev": {
-        "affected_individuals": 202,
-        "infrastructure_and_utility_damage": 617,
-        "not_humanitarian": 1394,
-        "other_relevant_information": 956,
-        "rescue_volunteering_or_donation_effort": 601
+        "affected_individuals": 15,
+        "infrastructure_and_utility_damage": 194,
+        "not_humanitarian": 809,
+        "other_relevant_information": 369,
+        "rescue_volunteering_or_donation_effort": 234
       },
       "test": {
-        "affected_individuals": 330,
-        "infrastructure_and_utility_damage": 1125,
-        "not_humanitarian": 1837,
-        "other_relevant_information": 1466,
-        "rescue_volunteering_or_donation_effort": 825
+        "affected_individuals": 30,
+        "infrastructure_and_utility_damage": 339,
+        "not_humanitarian": 1045,
+        "other_relevant_information": 560,
+        "rescue_volunteering_or_donation_effort": 273
       },
       "train": {
-        "affected_individuals": 409,
-        "infrastructure_and_utility_damage": 908,
-        "not_humanitarian": 3767,
-        "other_relevant_information": 2055,
-        "rescue_volunteering_or_donation_effort": 1590
+        "affected_individuals": 44,
+        "infrastructure_and_utility_damage": 240,
+        "not_humanitarian": 2423,
+        "other_relevant_information": 824,
+        "rescue_volunteering_or_donation_effort": 680
       }
     },
     "y_severity": {

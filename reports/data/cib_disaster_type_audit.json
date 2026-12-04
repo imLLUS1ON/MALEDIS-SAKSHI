@@ -84,7 +84,36 @@
   },
   "folder_derived": false,
   "crisismmd_cross_check": {
-    "linked_pairs": 0,
-    "crosstab": {}
+    "linked_pairs": 604,
+    "crosstab": {
+      "earthquake": {
+        "informative": 98,
+        "not_informative": 0
+      },
+      "fire": {
+        "informative": 45,
+        "not_informative": 4
+      },
+      "flood": {
+        "informative": 110,
+        "not_informative": 3
+      },
+      "hurricane": {
+        "informative": 264,
+        "not_informative": 8
+      },
+      "landslide": {
+        "informative": 1,
+        "not_informative": 0
+      },
+      "not_disaster": {
+        "informative": 21,
+        "not_informative": 32
+      },
+      "other_disaster": {
+        "informative": 18,
+        "not_informative": 0
+      }
+    }
   }
 }

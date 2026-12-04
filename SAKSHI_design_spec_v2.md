@@ -6,10 +6,10 @@
 | | |
 |---|---|
 | Version | 3.0 (supersedes v2.1; change history in Appendix H) |
-| Status date | 22 September 2026 |
-| Project | Final-year group project, 14-week schedule (§15) |
+| Status date | 5 December 2026 |
+| Project | Minor project (two-member team) |
 | Audience | Team members and AI coding assistants |
-| Implemented | Data preparation (§3). Everything else is specified here and not yet built. |
+| Implemented | End-to-end prototype: data preparation (§3), multi-task classifier with 3-seed official evaluation (§7), temporal provenance & benchmark (§8), XAI & faithfulness audit (§9), aggregation (§10), verified sitrep generation (§11), and local fieldroom dashboard (§12). Independent human audits and full local Ollama acceptance remain open. |
 
 ---
 
@@ -33,7 +33,7 @@ enough detail to rebuild it.
 
 | Role | Read first | Then |
 |---|---|---|
-| Everyone | §0–§4, §5, §14, §15 | your work package |
+| Everyone | §0–§4, §5, §14 | your work package |
 | WP1 classifier | §7 | §9 (explanations need the model), §13 |
 | WP2 provenance | §8 | §4.6, Appendix B.6–B.8 |
 | WP3 explainability | §9 | §7.3 (architecture), §11 (packets feed the LLM) |
@@ -185,7 +185,7 @@ controlled evaluation.
 - autonomous dispatch or any action without human review;
 - human-subject studies with external raters (internal annotation by team members for
   audits is in scope);
-- fine-tuning the image encoder (optional only if time remains, §15).
+- fine-tuning the image encoder (optional stretch goal).
 
 ### 1.5 Project success criteria
 
@@ -267,7 +267,7 @@ All paths are relative to the repository root. `data/` and `runs/` are git-ignor
 
 These dataclasses MUST live in `src/sakshi/types.py` and be used at every layer boundary.
 Serialised forms (parquet columns, JSON keys) use the same field names. They are frozen by
-milestone M1 (§15), and later changes need agreement from all work-package owners.
+interface freeze, and later changes need team agreement.
 
 ```python
 from dataclasses import dataclass, field
@@ -2261,7 +2261,7 @@ See `docs/LOCAL_SITREP.md`; this workflow does not satisfy the formal audit crit
 ### 12.6 Early demo checkpoint (end of week 6)
 
 Page 1 with the trained model: labels, probabilities and the abstain flag. Explanations and
-provenance may be placeholders. This is milestone M2 (§15).
+provenance may be placeholders.
 
 ### 12.7 Edge cases (WP6)
 
@@ -2382,54 +2382,36 @@ per-modality labels; and papers that re-split the data.
 
 ## 14. Team organisation
 
-### 14.1 Roles (four members)
+### 14.1 Roles (two members)
 
-| Member | Work packages | Also responsible for |
-|---|---|---|
-| A | WP0 (data, features, evaluation harness, integration), WP3 (explainability), WP6 (dashboard) | `types.py`, results collector, final integration test, reproducibility check |
-| B | WP1 (classifier, B1–B4, calibration, abstention, ablations, LOEO, HumAID) | Classifier chapter |
-| C | WP2 (provenance, benchmark, real-case study), B5/B6 zero-shot baselines, caption infrastructure | Provenance chapter (novelty) |
-| D | WP4 (aggregation, ranking), WP5 (generation, verifier, audit) | Generation chapter (novelty) |
-
-**Different team sizes:**
-- **Three members:** A takes WP0, WP2 and WP6; B takes WP1 and WP3; C takes WP4 and WP5.
-  Zero-shot baselines move to B.
-- **Five members:** a fifth member E takes WP6 and WP3 from A.
-
-Every member annotates in the audits (§8.10, §11.8) and reviews other work packages' pull
-requests.
+Work packages WP0–WP6 are divided between the two team members, with both sharing audit
+annotation (§8.10, §11.8) and pull-request reviews.
 
 ### 14.2 Working in parallel: interfaces and mocks
 
-The types in §2.4 and the file schemas in Appendix E are frozen at **M1**. Until the real
-components exist, downstream work runs on mocks:
+The types in §2.4 and the file schemas in Appendix E are frozen at interface freeze. Until
+the real components exist, downstream work runs on mocks:
 
-| Mock | Provided by | Behaviour | Replaced by |
-|---|---|---|---|
-| `sakshi.models.oracle.OraclePredictor` | A (week 2) | Builds a `Prediction` from gold labels (agreed labels, severity), calibrated probability 1.0 for the gold class, α = 0.5/0.5, no abstention. The humanitarian label is null where there is no gold label | WP1 predictions (week 6) |
-| Stub provenance | C (week 2) | Every image `novel` | WP2 replay (week 5) |
-| Stub explanations | A (week 2) | No spans or regions; packets contain text, labels and captions only | WP3 (week 8) |
-| Fixture artefacts | D (week 3) | Aggregates and sitreps built from the mocks | Real outputs |
-
-WP4 and WP5 therefore start in week 2, and WP6 builds pages against fixture files.
+| Mock | Behaviour | Replaced by |
+|---|---|---|
+| `sakshi.models.oracle.OraclePredictor` | Builds a `Prediction` from gold labels (agreed labels, severity), calibrated probability 1.0 for the gold class, α = 0.5/0.5, no abstention. The humanitarian label is null where there is no gold label | WP1 predictions |
+| Stub provenance | Every image `novel` | WP2 replay |
+| Stub explanations | No spans or regions; packets contain text, labels and captions only | WP3 |
+| Fixture artefacts | Aggregates and sitreps built from the mocks | Real outputs |
 
 ### 14.3 Compute allocation
 
-Each member has their own Kaggle GPU quota.
-- **B:** WP1 runs, using B's and A's quotas (the largest need).
-- **C:** B6 (VLM) and captions.
-- **D:** LLM batch generation.
-
-A shared sheet records the run IDs, the account used, the hours consumed, and where each
-artefact is stored (§5.11).
+Each member uses their own Kaggle GPU quota for WP1 classifier seeds, baselines, captions,
+and batch LLM generation. A shared sheet records run IDs, accounts used, hours consumed,
+and artefact locations (§5.11).
 
 ### 14.4 Communication
 
-- **Weekly sync (30 minutes):** progress against §15, blockers and interface changes.
+- **Regular sync:** progress, blockers, and interface changes.
 - **Asynchronous channel** for everything else.
 - **Decisions** are recorded in Appendix C within 24 hours: ID, decision, reason, date,
   owner.
-- **Contract changes:** an interface change needs sign-off from the affected owners, and
+- **Contract changes:** an interface change needs agreement from both members, and
   lands with a matching update to this document.
 
 ### 14.5 Definition of done (every task)
@@ -2441,51 +2423,7 @@ artefact is stored (§5.11).
 4. Results are generated by a command and rendered into `reports/`; nothing is copied by
    hand.
 5. This document is updated if behaviour or decisions changed.
-6. A reviewer from another work package approved the pull request.
-
----
-
-## 15. Timeline
-
-Week 1 is 14–20 September 2026 (done). Week *n* starts on Monday 14 September + 7(*n* − 1)
-days. Shift all dates if the official deadline differs (OPEN O-01).
-
-| Week | Dates | A | B | C | D | Milestone |
-|---|---|---|---|---|---|---|
-| 1 | 14–20 Sep | Data preparation (done) | | | | ✓ data |
-| 2 | 21–27 Sep | `types.py`, `text.py`, `images.py`; CLIP feature cache; oracle and stub mocks | Dataset and model code; smoke tests; B1 text-only | Provenance index; graphic scores; B6 environment on Kaggle | LLM client, cache, prompts; aggregation skeleton on oracle data | |
-| 3 | 28 Sep–4 Oct | Evaluation harness; results collector | Full model (time one run); B2 image-only | B5 CLIP zero-shot; B6 VLM run | Sitreps on oracle data; gates G1, G2, G5; number normaliser | **M1:** interfaces frozen; B1, B2, B5, B6 numbers |
-| 4 | 5–11 Oct | IG prototype on the full model | Full model, 3 seeds; calibration | Decision procedure; `replay --event all` | G3 (NLI) and G4 (lexicons); sentence splitter | |
-| 5 | 12–18 Oct | Grad-CAM live path and equivalence test | Abstention; ablations start; LOEO starts | Benchmark transforms; tune τ on tuning events | Regeneration loop; windows, groups, priority | |
-| 6 | 19–25 Oct | **Dashboard page 1 with the full model** | LOEO (continued); B3 late fusion | Benchmark on test events | Sitreps from real LOEO predictions for Harvey | **M2:** demo checkpoint |
-| 7 | 26 Oct–1 Nov | Faithfulness audit; annotate provenance | B4 single-task; ablations complete | Real-case export; labelling (with A, B) | Calibration audit set (with A, C annotating); τ_e | |
-| 8 | 2–8 Nov | Sanity checks; evidence packets; captions integration | HumAID evaluation; final classifier tables | Degradation curve; provenance tables and figures | Evaluation sitreps for Maria and Mexico | |
-| 9 | 9–15 Nov | Integration: end to end for Harvey and Maria | Fixes | Fixes | Audit export; **everyone annotates** | **M3:** vertical slice |
-| 10 | 16–22 Nov | Dashboard pages 2–4 | Ranking evaluation support; efficiency (E15) | Provenance chapter draft | Audit scoring; generation ablations | |
-| 11 | 23–29 Nov | Dashboard page 5; polish | Classifier chapter draft | Figures | Generation chapter draft | |
-| 12 | 30 Nov–6 Dec | Demo video; results collector final | Thesis drafting | Thesis drafting | Thesis drafting | **M4:** results frozen |
-| 13 | 7–13 Dec | Reproducibility check from a clean clone | Revision | Revision | Revision | |
-| 14 | 14–20 Dec | Submission package | Defence rehearsal | Defence rehearsal | Defence rehearsal | **M5:** submission |
-
-**Hard rule.** M2 (end of week 6) MUST produce something screen-shareable: page 1
-classifying a pasted post with the trained model.
-
-**Cut order if the schedule slips** (cut from the top):
-1. cross-event overview;
-2. per-post LLM rationales;
-3. the second-LLM generation ablation;
-4. region captions;
-5. claim clustering (fall back to evidence groups only);
-6. the HumAID full mapping;
-7. dashboard page 5;
-8. single-task LOEO (already optional).
-
-**Never cut:**
-- the VLM zero-shot baseline;
-- LOEO for the full model and B1/B2;
-- the provenance benchmark and real-case study;
-- the verifier with its audit;
-- calibration and abstention.
+6. The other team member approved the pull request.
 
 ---
 
@@ -2804,9 +2742,8 @@ Observed purity: 0.749, so the labels are kept.
 
 | ID | Question | Default |
 |---|---|---|
-| O-01 | Official deadline and dates | The §15 schedule |
 | O-02 | Licence for the repository code | Keep the repository private; decide before any public release |
-| O-03 | Team size and member mapping | Four members, A–D (§14.1) |
+| O-03 | Team size and member mapping | Two members (§14.1) |
 | O-04 | Add MEDIC | No |
 | O-05 | Indian-language stretch evaluation | No |
 | O-06 | Abstention target coverage | 0.90 |
