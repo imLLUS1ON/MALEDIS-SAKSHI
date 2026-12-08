@@ -61,3 +61,145 @@ def test_current_local_dev_scores_and_archived_report_selection(tmp_path, monkey
     assert "75.00" in current["content"] and "not official test" in current["content"]
     assert current["figures"] == []
     assert web._results_view("classifier_three_seed", True)["content"] == "# Archived official report"
+
+
+def test_live_review_queue_enqueue_decide_and_clear(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "ROOT", tmp_path)
+    monkeypatch.setattr(web, "_predictions", lambda: (pd.DataFrame(), "empty"))
+    monkeypatch.setattr(web, "_replay", lambda event: pd.DataFrame())
+    monkeypatch.setattr(web, "_manifest", lambda: {})
+
+    empty_live = web._review_view("pending", True, source="live")
+    assert empty_live["mode"] == "live"
+    assert empty_live["total"] == empty_live["pending"] == empty_live["live_review_pending"] == 0
+
+    entry = {
+        "token": "live_deadbeef0123456789abcd",
+        "kind": "abstained",
+        "reason": "low_confidence:humanitarian",
+        "text": "Flooded road near San Juan bridge",
+        "event": "Hurricane Maria",
+        "image": None,
+        "decision": None,
+        "queued_at": "2026-12-08T12:00:00Z",
+    }
+    web._append_live_queue(entry)
+    assert (tmp_path / "runs/review/live_queue.jsonl").is_file()
+
+    live = web._review_view("pending", True, source="live")
+    assert live["total"] == live["pending"] == live["live_review_pending"] == 1
+    assert live["items"][0]["token"] == entry["token"]
+    assert live["items"][0]["reason"] == "low_confidence:humanitarian"
+
+    # Classifier archive preset stays completely isolated from live Check a Post items.
+    classifier = web._review_view("pending", True)
+    assert classifier["mode"] == "classifier"
+    assert classifier["total"] == 0
+    assert classifier["live_review_pending"] == 1
+
+    # Saving a decision on a live token updates live_queue.jsonl and drops pending to 0.
+    assert web._save_review(entry["token"], "confirm") == {"saved": True}
+    after = web._review_view("pending", True, source="live")
+    assert after["total"] == 1
+    assert after["pending"] == 0
+    assert after["reviewed"] == 1
+    assert after["live_review_pending"] == 0
+    all_live = web._review_view("all", True, source="live")
+    assert all_live["items"][0]["decision"] == "confirm"
+
+    # Clearing the live queue deletes live_queue.jsonl and resets counts.
+    assert web._clear_live_queue() == {"cleared": True, "live_review_pending": 0}
+    assert not (tmp_path / "runs/review/live_queue.jsonl").exists()
+    assert web._review_view("all", True, source="live")["total"] == 0
+
+
+def test_review_reviewed_approved_dismissed_lenses(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "ROOT", tmp_path)
+    monkeypatch.setattr(
+        web,
+        "_predictions",
+        lambda: (
+            pd.DataFrame(
+                {
+                    "sample_id": ["a1", "a2", "a3"],
+                    "model_id": ["local-model"] * 3,
+                    "abstain": [True, True, True],
+                    "abstain_reason": ["low_confidence:informative"] * 3,
+                }
+            ),
+            "test-archive",
+        ),
+    )
+    monkeypatch.setattr(web, "_replay", lambda event: pd.DataFrame())
+    monkeypatch.setattr(
+        web,
+        "_manifest",
+        lambda: {
+            "a1": {"text": "Bridge collapsed", "event": "hurricane_maria"},
+            "a2": {"text": "Fake storm photo", "event": "hurricane_maria"},
+            "a3": {"text": "Pending post", "event": "hurricane_maria"},
+        },
+    )
+    monkeypatch.setattr(web, "_thumbnail", lambda *args: None)
+
+    # 1. Classifier preset: approve a1, dismiss a2, leave a3 pending.
+    tok_a1, tok_a2 = web._token("a1"), web._token("a2")
+    web._save_review(tok_a1, "confirm")
+    web._save_review(tok_a2, "dismiss")
+
+    clf_reviewed = web._review_view("reviewed", True, source="classifier")
+    assert clf_reviewed["reviewed"] == 2
+    assert clf_reviewed["approved"] == 1
+    assert clf_reviewed["dismissed"] == 1
+    assert [item["decision"] for item in clf_reviewed["items"]] == ["dismiss", "confirm"]
+
+    clf_approved = web._review_view("approved", True, source="classifier")
+    assert clf_approved["shown"] == 1
+    assert clf_approved["items"][0]["token"] == tok_a1
+    assert clf_approved["items"][0]["decision"] == "confirm"
+
+    clf_dismissed = web._review_view("dismissed", True, source="classifier")
+    assert clf_dismissed["shown"] == 1
+    assert clf_dismissed["items"][0]["token"] == tok_a2
+    assert clf_dismissed["items"][0]["decision"] == "dismiss"
+
+    # 2. Live preset: enqueue 2 items, approve first, dismiss second.
+    for tok, text in (("live_1111", "Live approved post"), ("live_2222", "Live dismissed post")):
+        web._append_live_queue(
+            {
+                "token": tok,
+                "kind": "abstained",
+                "reason": "low_confidence:humanitarian",
+                "text": text,
+                "event": "Hurricane Maria",
+                "image": None,
+                "decision": None,
+                "queued_at": "2026-12-08T12:00:00Z",
+            }
+        )
+    web._save_review("live_1111", "confirm")
+    web._save_review("live_2222", "dismiss")
+
+    live_reviewed = web._review_view("reviewed", True, source="live")
+    assert live_reviewed["reviewed"] == 2
+    assert live_reviewed["approved"] == 1
+    assert live_reviewed["dismissed"] == 1
+    assert live_reviewed["live_review_pending"] == 0
+    assert [item["token"] for item in live_reviewed["items"]] == ["live_2222", "live_1111"]
+
+    live_approved = web._review_view("approved", True, source="live")
+    assert [item["token"] for item in live_approved["items"]] == ["live_1111"]
+
+    live_dismissed = web._review_view("dismissed", True, source="live")
+    assert [item["token"] for item in live_dismissed["items"]] == ["live_2222"]
+
+
+def test_parse_post_time_accepts_indian_and_iso_formats():
+    assert web._parse_post_time("") is None
+    assert web._parse_post_time("25/09/2017 12:00").strftime("%Y-%m-%d %H:%M") == "2017-09-25 12:00"
+    assert web._parse_post_time("22-09-2017 14:30").strftime("%Y-%m-%d %H:%M") == "2017-09-22 14:30"
+    assert web._parse_post_time("25/09/2017 02:30 PM").strftime("%Y-%m-%d %H:%M") == "2017-09-25 14:30"
+    assert web._parse_post_time("25/09/2017").strftime("%Y-%m-%d %H:%M") == "2017-09-25 00:00"
+    assert web._parse_post_time("2017-09-25T12:00").strftime("%Y-%m-%d %H:%M") == "2017-09-25 12:00"
+    with pytest.raises(ValueError, match="Invalid post date/time"):
+        web._parse_post_time("not-a-date")

@@ -131,6 +131,7 @@ def _summary() -> dict:
         "provenance_events": len(list((ROOT / "data" / "processed" / "provenance").glob("replay_*.parquet"))),
         "model_name": checkpoint.name if checkpoint else None,
         "headline_metrics": _headline_metrics(),
+        "live_review_pending": _live_review_pending_count(),
     }
 
 
@@ -445,8 +446,49 @@ def _review_items() -> tuple[list[dict], str]:
     return sorted(items.values(), key=lambda item: (item["kind"] != "abstained", item["kind"], item["id"])), source
 
 
+_LIVE_FLAGGED_ORIGINS = {"recycled", "cross_event_concurrent", "match_undated", "template_match"}
+
+
 def _decision_path() -> Path:
     return ROOT / "runs" / "review" / "decisions.jsonl"
+
+
+def _live_queue_path() -> Path:
+    return ROOT / "runs" / "review" / "live_queue.jsonl"
+
+
+def _live_queue_items() -> list[dict]:
+    path = _live_queue_path()
+    if not path.exists():
+        return []
+    ordered: list[str] = []
+    latest: dict[str, dict] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            entry = json.loads(line)
+            token = str(entry["token"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if token not in latest:
+            ordered.append(token)
+        latest[token] = entry
+    return [latest[token] for token in reversed(ordered)]
+
+
+def _append_live_queue(entry: dict) -> None:
+    path = _live_queue_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def _clear_live_queue() -> dict:
+    _live_queue_path().unlink(missing_ok=True)
+    return {"cleared": True, "live_review_pending": 0}
+
+
+def _live_review_pending_count() -> int:
+    return sum(1 for item in _live_queue_items() if not item.get("decision"))
 
 
 def _decisions() -> dict[str, dict]:
@@ -467,11 +509,52 @@ def _token(sample_id: str) -> str:
     return sha256(_KEY + sample_id.encode()).hexdigest()[:24]
 
 
-def _review_view(lens: str, presentation: bool) -> dict:
-    items, source = _review_items()
+def _review_view(lens: str, presentation: bool, source: str = "classifier") -> dict:
+    if source == "live":
+        items = _live_queue_items()
+        pending = [item for item in items if not item.get("decision")]
+        reviewed_items = [item for item in items if item.get("decision")]
+        approved = [item for item in reviewed_items if item.get("decision") == "confirm"]
+        dismissed = [item for item in reviewed_items if item.get("decision") == "dismiss"]
+        if lens == "reviewed":
+            shown = sorted(reviewed_items, key=lambda x: str(x.get("reviewed_at") or ""), reverse=True)
+        elif lens == "approved":
+            shown = sorted(approved, key=lambda x: str(x.get("reviewed_at") or ""), reverse=True)
+        elif lens == "dismissed":
+            shown = sorted(dismissed, key=lambda x: str(x.get("reviewed_at") or ""), reverse=True)
+        elif lens == "abstained":
+            shown = [item for item in items if item.get("kind") == "abstained"]
+        elif lens == "origin":
+            shown = [item for item in items if item.get("kind") != "abstained"]
+        elif lens == "all":
+            shown = items
+        else:
+            shown = pending
+        return {
+            "total": len(items),
+            "pending": len(pending),
+            "reviewed": len(reviewed_items),
+            "approved": len(approved),
+            "dismissed": len(dismissed),
+            "source": "Check a Post (live uploads)",
+            "mode": "live",
+            "shown": len(shown),
+            "items": shown[:24],
+            "live_review_pending": len(pending),
+        }
+    items, archive_source = _review_items()
     decisions = _decisions()
     pending = [item for item in items if item["id"] not in decisions]
-    if lens == "abstained":
+    reviewed_items = [item for item in items if item["id"] in decisions]
+    approved = [item for item in reviewed_items if decisions[item["id"]].get("decision") == "confirm"]
+    dismissed = [item for item in reviewed_items if decisions[item["id"]].get("decision") == "dismiss"]
+    if lens == "reviewed":
+        shown = reviewed_items
+    elif lens == "approved":
+        shown = approved
+    elif lens == "dismissed":
+        shown = dismissed
+    elif lens == "abstained":
         shown = [item for item in items if item["kind"] == "abstained"]
     elif lens == "origin":
         shown = [item for item in items if item["kind"] != "abstained"]
@@ -480,18 +563,26 @@ def _review_view(lens: str, presentation: bool) -> dict:
     else:
         shown = pending
     manifest = _manifest()
-    shown = sorted(
-        shown,
-        key=lambda item: (
-            item["kind"] != "abstained",
-            _known(manifest.get(item["id"], {}).get("text")) is None,
-            _known(manifest.get(item["id"], {}).get("event")) is None,
-            item["id"],
-        ),
-    )
+    if lens in {"reviewed", "approved", "dismissed"}:
+        shown = sorted(
+            shown,
+            key=lambda item: (str(decisions.get(item["id"], {}).get("reviewed_at") or ""), item["id"]),
+            reverse=True,
+        )
+    else:
+        shown = sorted(
+            shown,
+            key=lambda item: (
+                item["kind"] != "abstained",
+                _known(manifest.get(item["id"], {}).get("text")) is None,
+                _known(manifest.get(item["id"], {}).get("event")) is None,
+                item["id"],
+            ),
+        )
     cards = []
     for item in shown[:12]:
         row = manifest.get(item["id"], {})
+        decision_entry = decisions.get(item["id"], {})
         cards.append(
             {
                 "token": _token(item["id"]),
@@ -500,22 +591,34 @@ def _review_view(lens: str, presentation: bool) -> dict:
                 "text": display_text(_known(row.get("text"))) or "Image-only post",
                 "event": _event_name(row.get("event")),
                 "image": _thumbnail(item["id"], presentation),
-                "decision": decisions.get(item["id"], {}).get("decision"),
+                "decision": decision_entry.get("decision"),
+                "reviewed_at": decision_entry.get("reviewed_at"),
             }
         )
     return {
         "total": len(items),
         "pending": len(pending),
-        "reviewed": len(items) - len(pending),
-        "source": source,
+        "reviewed": len(reviewed_items),
+        "approved": len(approved),
+        "dismissed": len(dismissed),
+        "source": archive_source,
+        "mode": "classifier",
         "shown": len(shown),
         "items": cards,
+        "live_review_pending": _live_review_pending_count(),
     }
 
 
 def _save_review(token: str, decision: str) -> dict:
     if decision not in {"confirm", "dismiss"}:
         raise ValueError("Invalid review decision")
+    live_item = next((entry for entry in _live_queue_items() if entry.get("token") == token), None)
+    if live_item is not None:
+        updated = dict(live_item)
+        updated["decision"] = decision
+        updated["reviewed_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        _append_live_queue(updated)
+        return {"saved": True}
     item = next((item for item in _review_items()[0] if _token(item["id"]) == token), None)
     if item is None:
         raise ValueError("Review record unavailable")
@@ -706,6 +809,34 @@ def _model():
 _predictor = lru_cache(maxsize=1)(_model)
 
 
+def _parse_post_time(raw: str | None) -> datetime | None:
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        parsed = None
+        for fmt in (
+            "%d/%m/%Y %H:%M",
+            "%d/%m/%Y, %H:%M",
+            "%d-%m-%Y %H:%M",
+            "%d/%m/%Y %I:%M %p",
+            "%d/%m/%Y",
+            "%d-%m-%Y",
+        ):
+            try:
+                parsed = datetime.strptime(text, fmt)
+                break
+            except ValueError:
+                continue
+        if parsed is None:
+            raise ValueError("Invalid post date/time format")
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
 def _classify(payload: dict) -> dict:
     from sakshi.app.live import classify
 
@@ -727,9 +858,7 @@ def _classify(payload: dict) -> dict:
                 index = _index(ClipGraphicScorer, ProvenanceIndex)
                 index.live_featurizer = predictor._live_clip
                 event = payload.get("event") if payload.get("event") in EVENTS else None
-                time = datetime.fromisoformat(payload["time"].replace("Z", "+00:00")) if event and payload.get("time") else None
-                if time is not None and time.tzinfo is None:
-                    time = time.replace(tzinfo=timezone.utc)
+                time = _parse_post_time(payload.get("time")) if event else None
                 checked = index.check(image=image, event=event if time else None, time=time)
                 origin = {
                     "status": checked.status.value,
@@ -763,6 +892,34 @@ def _classify(payload: dict) -> dict:
                 "probability": output.probs.get(output.label) if output.label else None,
             }
         )
+    abstained = bool(prediction.abstain)
+    origin_status = (origin or {}).get("status")
+    origin_flagged = origin_status in _LIVE_FLAGGED_ORIGINS
+    queued_for_review = abstained or origin_flagged
+    if queued_for_review:
+        if abstained and origin_flagged:
+            kind = "abstained"
+            reason = f"{prediction.abstain_reason or 'Low confidence'} · Photo origin: {origin_status.replace('_', ' ')}"
+        elif abstained:
+            kind = "abstained"
+            reason = prediction.abstain_reason or "Low confidence"
+        else:
+            kind = str(origin_status)
+            suffix = f" ({origin['event']})" if origin and origin.get("event") else ""
+            reason = f"Photo origin flagged: {origin_status.replace('_', ' ')}{suffix}"
+        event_label = _event_name(payload.get("event")) if payload.get("event") in EVENTS else "Live upload"
+        _append_live_queue(
+            {
+                "token": f"live_{secrets.token_hex(12)}",
+                "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "kind": kind,
+                "reason": display_text(reason),
+                "text": result.text_clean or "Image-only post",
+                "event": event_label,
+                "image": _image_url(presentation_image(image, presentation=True, max_side=240)) if image else None,
+                "decision": None,
+            }
+        )
     return {
         "token": token,
         "text": result.text_clean,
@@ -775,6 +932,8 @@ def _classify(payload: dict) -> dict:
         "calibrated": getattr(predictor, "dashboard_calibrated", False),
         "origin": origin,
         "non_english": non_english_warning(text),
+        "queued_for_review": queued_for_review,
+        "live_review_pending": _live_review_pending_count(),
     }
 
 
@@ -867,7 +1026,13 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 )
             elif url.path == "/api/review":
-                self._json(_review_view(query.get("lens", "pending"), query.get("presentation", "true") != "false"))
+                self._json(
+                    _review_view(
+                        query.get("lens", "pending"),
+                        query.get("presentation", "true") != "false",
+                        query.get("source", "classifier"),
+                    )
+                )
             elif url.path == "/api/results":
                 self._json(_results_view(query.get("report"), query.get("presentation", "true") != "false"))
             else:
@@ -893,6 +1058,8 @@ class Handler(BaseHTTPRequestHandler):
                 answer = _explain(payload)
             elif self.path == "/api/review":
                 answer = _save_review(str(payload.get("token")), str(payload.get("decision")))
+            elif self.path == "/api/review/clear":
+                answer = _clear_live_queue()
             else:
                 self._json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                 return

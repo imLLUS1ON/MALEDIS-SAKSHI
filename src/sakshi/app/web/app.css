@@ -179,6 +179,27 @@ img {
   font-weight: 600;
 }
 
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.nav-badge[hidden] {
+  display: none;
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -605,6 +626,31 @@ img {
 
 .kpi-card.is-ok strong {
   color: var(--ok);
+}
+
+.kpi-btn {
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  transition: border-color var(--ease), box-shadow var(--ease), transform var(--ease);
+}
+
+.kpi-btn:hover {
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.kpi-btn.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14);
+}
+
+.kpi-sub {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  font-weight: 500;
 }
 
 .photo-missing {
@@ -1504,6 +1550,121 @@ img {
 }
 
 /* --------------------------------------------------------- 04 Human Review */
+.preset-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.preset-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.preset-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  transition: background var(--ease), border-color var(--ease), color var(--ease);
+}
+
+.preset-tab:hover {
+  color: var(--ink);
+  border-color: var(--primary-border);
+}
+
+.preset-tab.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.preset-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.btn-danger-ghost {
+  border-color: var(--bad-border);
+  background: var(--surface);
+  color: var(--bad);
+}
+
+.btn-danger-ghost:hover:not(:disabled) {
+  background: var(--bad-bg);
+  border-color: var(--bad);
+}
+
+.banner-action {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.review-empty {
+  text-align: center;
+  padding: 36px 20px;
+}
+
+.review-empty h3 {
+  margin: 0 0 6px;
+  font-size: 1.02rem;
+}
+
+.review-empty p {
+  margin: 0 auto 14px;
+  max-width: 54ch;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+.reviewed-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.review-card.is-approved {
+  border-left: 3px solid var(--ok);
+}
+
+.review-card.is-dismissed {
+  border-left: 3px solid var(--bad);
+}
+
 .review-list {
   display: grid;
   gap: 10px;

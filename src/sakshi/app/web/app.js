@@ -6,7 +6,9 @@ const state = {
   window: 0,
   sitrepWindow: 2,
   lens: "all",
+  reviewSource: "live",
   reviewLens: "pending",
+  liveReviewPending: 0,
   report: null,
   playing: false,
   speed: 1,
@@ -116,6 +118,45 @@ function notify(message) {
   toast.classList.add("show");
   clearTimeout(toast._timer);
   toast._timer = setTimeout(() => toast.classList.remove("show"), 3600);
+}
+
+function updateReviewBadge(count) {
+  const n = Math.max(0, Number(count) || 0);
+  state.liveReviewPending = n;
+  const el = document.getElementById("review-nav-badge");
+  if (!el) return;
+  el.textContent = String(n);
+  el.hidden = n <= 0;
+}
+
+function parseIndianDateTimeToIso(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(text)) {
+    return text.replace(" ", "T");
+  }
+  const m = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[\s,]+(\d{1,2}):(\d{2})(?:\s*(AM|PM))?)?$/i);
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const year = Number(m[3]);
+  let hour = m[4] != null ? Number(m[4]) : 0;
+  const minute = m[5] != null ? Number(m[5]) : 0;
+  const meridiem = m[6] ? m[6].toUpperCase() : null;
+  if (month < 1 || month > 12 || day < 1 || day > 31 || minute < 0 || minute > 59) return null;
+  if (meridiem) {
+    if (hour < 1 || hour > 12) return null;
+    if (meridiem === "AM") hour = hour === 12 ? 0 : hour;
+    else hour = hour === 12 ? 12 : hour + 12;
+  } else if (hour < 0 || hour > 23) {
+    return null;
+  }
+  const check = new Date(year, month - 1, day);
+  if (check.getFullYear() !== year || check.getMonth() !== month - 1 || check.getDate() !== day) {
+    return null;
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
 }
 
 async function api(path, options) {
@@ -242,8 +283,8 @@ function classifyShell() {
     '<select id="context-event"><option value="">No event context</option>' +
     eventOptions("") +
     "</select></div>" +
-    '<div class="field"><label for="context-time">Post date &amp; time (UTC)</label>' +
-    '<input id="context-time" type="datetime-local" value="2017-09-25T12:00" /></div>' +
+    '<div class="field"><label for="context-time">Post date &amp; time</label>' +
+    '<input id="context-time" type="text" inputmode="numeric" value="25/09/2017 12:00" placeholder="DD/MM/YYYY HH:MM" /></div>' +
     "</div>" +
     '<div class="form-actions">' +
     '<span class="form-note">Runs 100% locally on CPU · Text-only, photo-only, or both supported</span>' +
@@ -257,18 +298,33 @@ function classifyShell() {
 
 function classifyOutput(result) {
   if (!result) return "";
-  const statusBanner = result.abstain
-    ? banner(
-        "warn",
-        "Needs Human Review — Model Abstained",
-        plainReason(result.abstain_reason) +
-          ". Instead of guessing, SAKSHI flags this post for a human reviewer.",
-      )
-    : banner(
-        "ok",
-        "Confident Automated Classification",
-        "All active predictions cleared confidence thresholds (" + esc(result.model) + ").",
-      );
+  const reviewBtn =
+    '<button type="button" id="open-live-review" class="btn btn-sm banner-action">Open in Human Review →</button>';
+  let statusBanner = "";
+  if (result.abstain) {
+    statusBanner =
+      '<div class="banner banner-warn"><div><strong>Needs Human Review — Model Abstained</strong><p>' +
+      esc(plainReason(result.abstain_reason)) +
+      ". Instead of guessing, SAKSHI automatically added this post to the Human Review queue.</p></div>" +
+      (result.queued_for_review ? reviewBtn : "") +
+      "</div>";
+  } else if (result.queued_for_review) {
+    const originInfo = plainOriginStatus(result.origin?.status);
+    statusBanner =
+      '<div class="banner banner-warn"><div><strong>Flagged Photo — Added to Human Review</strong><p>Classification cleared confidence thresholds (' +
+      esc(result.model) +
+      "), but the photo-origin check flagged this image (" +
+      esc(originInfo.text) +
+      "). Added automatically to Human Review.</p></div>" +
+      reviewBtn +
+      "</div>";
+  } else {
+    statusBanner = banner(
+      "ok",
+      "Confident Automated Classification",
+      "All active predictions cleared confidence thresholds (" + esc(result.model) + ").",
+    );
+  }
 
   const langWarning = result.non_english
     ? banner(
@@ -502,6 +558,14 @@ function bindXaiPills() {
   paintActive();
 }
 
+function bindClassifyOutputActions() {
+  document.getElementById("open-live-review")?.addEventListener("click", () => {
+    state.reviewSource = "live";
+    state.reviewLens = "pending";
+    changePage("review");
+  });
+}
+
 async function runFeaturedInClassify() {
   const btn = document.getElementById("analyze-featured");
   if (btn) {
@@ -516,11 +580,15 @@ async function runFeaturedInClassify() {
     state.classify = await post("/api/featured-analysis", {
       presentation: presentation.checked,
     });
+    if (state.classify.live_review_pending != null) {
+      updateReviewBadge(state.classify.live_review_pending);
+    }
     state.explanations = {};
     state.selectedXaiHead = null;
     if (output) {
       output.innerHTML = classifyOutput(state.classify);
       bindXaiPills();
+      bindClassifyOutputActions();
       output.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   } catch (err) {
@@ -601,6 +669,13 @@ function bindClassify() {
       });
     }
 
+    const rawTime = document.getElementById("context-time").value;
+    const isoTime = parseIndianDateTimeToIso(rawTime);
+    if (rawTime.trim() && isoTime === null) {
+      notify("Enter date & time in DD/MM/YYYY HH:MM format (e.g. 25/09/2017 12:00).");
+      return;
+    }
+
     const btn = document.getElementById("analyze-submit");
     const output = document.getElementById("classify-output");
     btn.disabled = true;
@@ -612,13 +687,17 @@ function bindClassify() {
         image,
         filename: selected ? selected.name : null,
         event: document.getElementById("context-event").value,
-        time: document.getElementById("context-time").value,
+        time: isoTime,
         presentation: presentation.checked,
       });
+      if (state.classify.live_review_pending != null) {
+        updateReviewBadge(state.classify.live_review_pending);
+      }
       state.explanations = {};
       state.selectedXaiHead = null;
       output.innerHTML = classifyOutput(state.classify);
       bindXaiPills();
+      bindClassifyOutputActions();
       output.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       notify(err.message);
@@ -643,14 +722,14 @@ function bindClassify() {
         submitClassify(
           "Severe flooding washed out the main bridge near San Juan after Hurricane Maria. Families on rooftops urgently need rescue boats and drinking water.",
           "hurricane_maria",
-          "2017-09-22T14:30",
+          "22/09/2017 14:30",
           true,
         );
       } else if (kind === "irrelevant") {
         submitClassify(
           "Just finished making homemade pasta and watching the football match tonight, what a great weekend!",
           "",
-          "2017-09-25T12:00",
+          "25/09/2017 12:00",
           true,
         );
       }
@@ -660,6 +739,7 @@ function bindClassify() {
   if (state.classify) {
     document.getElementById("classify-output").innerHTML = classifyOutput(state.classify);
     bindXaiPills();
+    bindClassifyOutputActions();
   }
 }
 
@@ -854,6 +934,9 @@ async function runBriefingCase() {
     state.briefingAnalysis = await post("/api/featured-analysis", {
       presentation: presentation.checked,
     });
+    if (state.briefingAnalysis.live_review_pending != null) {
+      updateReviewBadge(state.briefingAnalysis.live_review_pending);
+    }
     state.classify = state.briefingAnalysis;
     state.explanations = {};
     const out = document.getElementById("briefing-model-output");
@@ -1204,10 +1287,25 @@ async function renderSitrep() {
 
 /* --------------------------------------------------------- 04 Human Review */
 function reviewHtml(data) {
+  const isLive = state.reviewSource === "live";
+  const pendingCount = state.liveReviewPending;
+  const inReviewedView = ["reviewed", "approved", "dismissed"].includes(state.reviewLens);
   const cards = data.items
-    .map(
-      (item) =>
-        '<article class="review-card">' +
+    .map((item) => {
+      const cardTone =
+        item.decision === "confirm"
+          ? " is-approved"
+          : item.decision === "dismiss"
+            ? " is-dismissed"
+            : "";
+      const decisionBadge =
+        item.decision === "confirm"
+          ? badge("Approved", "ok")
+          : item.decision === "dismiss"
+            ? badge("Not Approved", "bad")
+            : badge("Saved: " + displayName(item.decision), "neutral");
+      return (
+        '<article class="review-card' + cardTone + '">' +
         (item.image ? '<img src="' + item.image + '" alt="Flagged post photo" />' : '<div class="photo-missing">No photo</div>') +
         '<div class="review-copy">' +
         '<div class="badges">' + badge(item.event, "neutral") + badge(plainReason(item.reason), "warn") + "</div>" +
@@ -1215,32 +1313,85 @@ function reviewHtml(data) {
         "</div>" +
         '<div class="review-actions">' +
         (item.decision
-          ? badge("Saved: " + displayName(item.decision), "ok")
+          ? decisionBadge
           : '<button type="button" class="btn btn-ok btn-sm" data-token="' + esc(item.token) + '" data-decision="confirm">Approve</button>' +
             '<button type="button" class="btn btn-sm" data-token="' + esc(item.token) + '" data-decision="dismiss">Dismiss</button>') +
-        "</div></article>",
-    )
+        "</div></article>"
+      );
+    })
     .join("");
+
+  let emptyState = banner("ok", "Queue clear", "No items match this filter.");
+  if (isLive && data.total === 0) {
+    emptyState =
+      '<div class="card review-empty">' +
+      "<h3>No posts from Check a Post yet</h3>" +
+      "<p>Any post analyzed in <strong>Check a Post</strong> where the classifier abstains or where the photo-origin check flags a recycled or uncertain image is automatically added here.</p>" +
+      '<button type="button" id="goto-classify-from-review" class="btn btn-primary btn-sm">Go to Check a Post</button>' +
+      "</div>";
+  } else if (state.reviewLens === "approved") {
+    emptyState = banner("neutral", "No approved items yet", "Posts you approve in Human Review will appear here.");
+  } else if (state.reviewLens === "dismissed") {
+    emptyState = banner("neutral", "No dismissed items yet", "Posts you dismiss (mark not approved) will appear here.");
+  } else if (state.reviewLens === "reviewed") {
+    emptyState = banner("neutral", "No reviewed items yet", "Approve or dismiss a waiting post to see your decision history here.");
+  }
+
+  const reviewedSubbar = inReviewedView
+    ? '<div class="reviewed-subbar">' +
+      '<span style="font-size:0.82rem;font-weight:600;color:var(--ink-muted)">Filter reviewed decisions:</span>' +
+      '<div class="segmented">' +
+      '<button type="button" data-review-lens="reviewed" class="' + (state.reviewLens === "reviewed" ? "active" : "") + '">All Reviewed (' + fmt(data.reviewed) + ")</button>" +
+      '<button type="button" data-review-lens="approved" class="' + (state.reviewLens === "approved" ? "active" : "") + '">Approved (' + fmt(data.approved) + ")</button>" +
+      '<button type="button" data-review-lens="dismissed" class="' + (state.reviewLens === "dismissed" ? "active" : "") + '">Not Approved (' + fmt(data.dismissed) + ")</button>" +
+      "</div></div>"
+    : "";
 
   return (
     '<div class="page-head"><div><h1>Human Review Queue</h1>' +
-    "<p>Posts where the model abstained due to low confidence or where a photo's origin is uncertain are routed here. Decisions are saved locally.</p>" +
+    "<p>Switch between live posts flagged in <strong>Check a Post</strong> and archived abstentions from offline <strong>Classifier Predictions</strong>. Decisions are saved locally.</p>" +
     "</div></div>" +
+    '<div class="preset-switcher">' +
+    '<div class="preset-tabs" role="tablist" aria-label="Human review queue source">' +
+    '<button type="button" class="preset-tab' + (isLive ? " active" : "") + '" data-review-source="live">' +
+    "From Check a Post" +
+    (pendingCount > 0 ? '<span class="preset-count">' + fmt(pendingCount) + "</span>" : "") +
+    "</button>" +
+    '<button type="button" class="preset-tab' + (!isLive ? " active" : "") + '" data-review-source="classifier">' +
+    "From Classifier Predictions" +
+    "</button>" +
+    "</div>" +
+    (isLive && data.total > 0
+      ? '<button type="button" id="clear-live-review" class="btn btn-sm btn-danger-ghost">Clear Queue</button>'
+      : "") +
+    "</div>" +
     '<div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
-    '<div class="kpi-card"><small>Total Flagged</small><strong>' + fmt(data.total) + "</strong></div>" +
-    '<div class="kpi-card is-warn"><small>Waiting for Decision</small><strong>' + fmt(data.pending) + "</strong></div>" +
-    '<div class="kpi-card is-ok"><small>Reviewed</small><strong>' + fmt(data.reviewed) + "</strong></div>" +
+    '<button type="button" class="kpi-card kpi-btn' + (state.reviewLens === "all" ? " active" : "") + '" data-review-lens="all">' +
+    "<small>Total Flagged</small><strong>" + fmt(data.total) + "</strong>" +
+    '<span class="kpi-sub">Show all flagged posts</span></button>' +
+    '<button type="button" class="kpi-card kpi-btn is-warn' + (state.reviewLens === "pending" ? " active" : "") + '" data-review-lens="pending">' +
+    "<small>Waiting for Decision</small><strong>" + fmt(data.pending) + "</strong>" +
+    '<span class="kpi-sub">Needs approve or dismiss</span></button>' +
+    '<button type="button" class="kpi-card kpi-btn is-ok' + (inReviewedView ? " active" : "") + '" data-review-lens="reviewed">' +
+    "<small>Reviewed</small><strong>" + fmt(data.reviewed) + "</strong>" +
+    '<span class="kpi-sub">' +
+    (data.reviewed > 0
+      ? fmt(data.approved) + " Approved · " + fmt(data.dismissed) + " Not Approved"
+      : "Click to inspect decisions") +
+    "</span></button>" +
     "</div>" +
     '<div class="feed-toolbar"><span style="font-size:0.84rem;color:var(--ink-muted)">Showing ' +
-    Math.min(12, data.shown) + " of " + data.shown + " items · Source: " + esc(data.source) + "</span>" +
+    fmt(data.items.length) + " of " + fmt(data.shown) + " items · Source: " + esc(data.source) + "</span>" +
     '<div class="segmented">' +
     '<button type="button" data-review-lens="pending" class="' + (state.reviewLens === "pending" ? "active" : "") + '">Waiting</button>' +
+    '<button type="button" data-review-lens="reviewed" class="' + (inReviewedView ? "active" : "") + '">Reviewed</button>' +
     '<button type="button" data-review-lens="abstained" class="' + (state.reviewLens === "abstained" ? "active" : "") + '">Low Confidence</button>' +
     '<button type="button" data-review-lens="origin" class="' + (state.reviewLens === "origin" ? "active" : "") + '">Uncertain Photo</button>' +
     '<button type="button" data-review-lens="all" class="' + (state.reviewLens === "all" ? "active" : "") + '">All</button>' +
     "</div></div>" +
+    reviewedSubbar +
     '<div class="review-list">' +
-    (cards || banner("ok", "Queue clear", "No items match this filter.")) +
+    (cards || emptyState) +
     "</div>"
   );
 }
@@ -1249,9 +1400,37 @@ async function renderReview() {
   const version = ++requestVersion;
   loading("Loading human review queue…");
   try {
-    const data = await api("/api/review?" + params({ lens: state.reviewLens }));
+    const data = await api(
+      "/api/review?" + params({ source: state.reviewSource, lens: state.reviewLens }),
+    );
     if (version !== requestVersion) return;
+    if (data.live_review_pending != null) {
+      updateReviewBadge(data.live_review_pending);
+    }
     view.innerHTML = reviewHtml(data);
+    document.querySelectorAll("[data-review-source]").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.reviewSource = b.dataset.reviewSource;
+        state.reviewLens = "pending";
+        renderReview();
+      }),
+    );
+    document.getElementById("clear-live-review")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        await post("/api/review/clear", {});
+        updateReviewBadge(0);
+        notify("Live Check a Post review queue cleared.");
+        renderReview();
+      } catch (err) {
+        notify(err.message);
+        btn.disabled = false;
+      }
+    });
+    document.getElementById("goto-classify-from-review")?.addEventListener("click", () => {
+      changePage("classify");
+    });
     document.querySelectorAll("[data-review-lens]").forEach((b) =>
       b.addEventListener("click", () => {
         state.reviewLens = b.dataset.reviewLens;
@@ -1490,6 +1669,7 @@ window.addEventListener("hashchange", () => changePage(location.hash.slice(1) ||
   try {
     loading("Starting SAKSHI…");
     state.bootstrap = await api("/api/bootstrap");
+    updateReviewBadge(state.bootstrap.live_review_pending);
     state.event =
       state.bootstrap.events.find((e) => e.id === "hurricane_maria")?.id ||
       state.bootstrap.events[0]?.id ||
