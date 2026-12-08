@@ -5,9 +5,7 @@
 
 | | |
 |---|---|
-| Version | 3.0 (supersedes v2.1; change history in Appendix H) |
-| Status date | 5 December 2026 |
-| Project | Minor project (two-member team) |
+| Project | Major project (two-member team) |
 | Audience | Team members and AI coding assistants |
 | Implemented | End-to-end prototype: data preparation (§3), multi-task classifier with 3-seed official evaluation (§7), temporal provenance & benchmark (§8), XAI & faithfulness audit (§9), aggregation (§10), verified sitrep generation (§11), and local fieldroom dashboard (§12). Independent human audits and full local Ollama acceptance remain open. |
 
