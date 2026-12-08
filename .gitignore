@@ -34,3 +34,9 @@ Thumbs.db
 # Local agent tooling and generated knowledge graph
 /graphify-out/
 /.agents/
+
+# Local live-demo examples copied from dataset images/tweets (INV-10: never commit)
+/disaster_examples/
+
+# Local shared model weights & fast demo handoff packs (INV-10: never commit)
+/weights_drop/

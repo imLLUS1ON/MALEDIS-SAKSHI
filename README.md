@@ -157,6 +157,44 @@ Research methods and acceptance criteria are in the [design specification](SAKSH
 
 </details>
 
+## Team setup & live demo handoff
+
+Trained weights, raw datasets, and local demo folders are intentionally git-ignored (`/runs/`, `/data/`, `/weights_drop/`, `/disaster_examples/`). To set up a teammate's laptop for live demonstrations **without retraining on Kaggle**, use the two-path setup CLI (`sakshi-setup` or standalone `python scripts/setup_sakshi.py`).
+
+### 1. On the trained laptop — export the fast demo pack (~656 MB)
+
+Package the frozen Seed 0 checkpoint plus lightweight retrieval embeddings, provenance replays, and verified sitreps (zero raw images; excludes the 2.6 GB training token cache):
+
+```bash
+sakshi-setup export-handoff --output weights_drop
+# Or without installing the entry point:
+python scripts/setup_sakshi.py export-handoff --output weights_drop
+```
+
+Share the generated `weights_drop/` folder privately with your teammate (USB drive or private Drive/LAN). Every file is SHA256-checksummed in `weights_drop/handoff_manifest.json`.
+
+### 2. On the teammate's laptop — clone, drop `weights_drop/`, and run the wizard
+
+1. Clone the repository and install dependencies:
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+   python -m pip install -e ".[dev,ml,xai,aggregate,app]"
+   ```
+2. Copy the shared `weights_drop/` folder into the repository root.
+3. Run the interactive two-path setup wizard:
+   ```bash
+   sakshi-setup
+   # Or: python scripts/setup_sakshi.py
+   ```
+   - **Dataset check:** Verifies/downloads CrisisMMD, HumAID, and CIB (automatically using the Internet Archive Wayback Machine fallback for the original CrisisMMD agreed + all split archives if `crisisnlp.qcri.org` is unreachable).
+   - **Path 1 (`sakshi-setup prepare-kaggle`):** Runs full data preparation + CLIP cache + strict preflight (`1,534 / 955 / 529 / 1,138 / 3,213`) and builds a ZIP64 bundle ready for Kaggle T4 training.
+   - **Path 2 (`sakshi-setup install-demo`):** Verifies every SHA256 checksum in `weights_drop/`, restores the frozen classifier and fast demo pack, rebuilds local manifests, pre-warms pinned BERTweet & CLIP caches for offline use, and automatically generates **`disaster_examples/`** (7 sanitized live-demo folders + `DEMO_GUIDE.md`).
+4. Launch the web app offline (`http://127.0.0.1:8501`) and import any folder from `disaster_examples/` into **Check a Post**:
+   ```powershell
+   $env:HF_HUB_OFFLINE="1"; .venv\Scripts\sakshi-app --port 8501
+   ```
+
 ## Glossary
 
 | Term | Plain-language meaning |

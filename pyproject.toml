@@ -39,6 +39,7 @@ sakshi-explain = "sakshi.explain_cli:main"
 sakshi-generate = "sakshi.generate_cli:main"
 sakshi-app = "sakshi.app_cli:main"
 sakshi-streamlit = "sakshi.app_cli:streamlit_main"
+sakshi-setup = "sakshi.setup_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

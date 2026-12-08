@@ -1,6 +1,6 @@
-/* SAKSHI fieldroom: deliberately small, dependency-free presentation client. */
+/* SAKSHI — Clean Evaluator-First Frontend (zero-build, CSP-compliant, offline-safe) */
 const state = {
-  page: "briefing",
+  page: "classify",
   bootstrap: null,
   event: "hurricane_maria",
   window: 0,
@@ -13,15 +13,19 @@ const state = {
   timer: null,
   classify: null,
   explanations: {},
+  selectedXaiHead: null,
   featuredCase: null,
   briefingSitrep: null,
   briefingStep: 0,
   briefingAnalysis: null,
+  stagedImageDataUrl: null,
 };
+
 const view = document.getElementById("view");
 const presentation = document.getElementById("presentation");
 let requestVersion = 0;
 
+/* --------------------------------------------------------- Helpers */
 function esc(value) {
   return String(value == null ? "" : value).replace(
     /[&<>"']/g,
@@ -31,45 +35,81 @@ function esc(value) {
       ],
   );
 }
+
 function fmt(value) {
   return Number(value || 0).toLocaleString("en-US");
 }
+
 function pct(value) {
   return value == null ? "N/A" : Math.round(Number(value) * 100) + "%";
 }
+
 function displayName(value) {
   return String(value || "")
     .replaceAll("_", " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
-function reviewReason(value) {
-  return String(value || "Review requested")
-    .replace(/^low_confidence:/i, "Low confidence · ")
-    .replace(/_/g, " ");
+
+function plainReason(value) {
+  const raw = String(value || "Human review requested");
+  if (/^low_confidence:/i.test(raw)) {
+    const part = raw.replace(/^low_confidence:/i, "").replaceAll("_", " ");
+    return "Low model confidence on " + part;
+  }
+  return displayName(raw);
 }
-function title(text, note) {
+
+function plainOriginStatus(status) {
+  const map = {
+    recycled: { text: "Recycled from earlier disaster", tone: "bad" },
+    template_match: { text: "Shared graphic / template", tone: "warn" },
+    duplicate: { text: "Same-event repost", tone: "neutral" },
+    concurrent: { text: "Shared across concurrent events", tone: "warn" },
+    novel: { text: "No earlier match in local archive", tone: "ok" },
+    unverified: { text: "Origin uncertain — needs review", tone: "warn" },
+  };
+  return map[String(status || "").toLowerCase()] || {
+    text: displayName(status || "Unknown"),
+    tone: "neutral",
+  };
+}
+
+function plainGateLabel(name) {
+  const map = {
+    citation: "Citation check",
+    provenance: "Photo-origin check",
+    entailment: "Evidence support check (NLI)",
+    label: "Label consistency check",
+    number: "Number accuracy check",
+  };
+  return map[String(name || "").toLowerCase()] || displayName(name) + " check";
+}
+
+function badge(text, tone) {
+  return '<span class="badge badge-' + esc(tone || "neutral") + '">' + esc(text) + "</span>";
+}
+
+function banner(tone, heading, text, command) {
   return (
-    '<div class="section-title"><h2>' +
+    '<div class="banner banner-' +
+    esc(tone || "neutral") +
+    '"><div><strong>' +
+    esc(heading) +
+    "</strong><p>" +
     esc(text) +
-    "</h2><span>" +
-    esc(note || "") +
-    "</span></div>"
+    "</p></div>" +
+    (command ? "<code>" + esc(command) + "</code>" : "") +
+    "</div>"
   );
 }
-function pill(text, tone) {
-  return (
-    '<span class="pill ' + esc(tone || "muted") + '">' + esc(text) + "</span>"
-  );
-}
-function emptyImage() {
-  return '<div class="photo-missing">Image<br>unavailable</div>';
-}
+
 function loading(label) {
   view.innerHTML =
-    '<div class="loading"><span class="spinner"></span><p>' +
-    esc(label || "Reading the field record") +
+    '<div class="loading-box"><span class="spinner"></span><p>' +
+    esc(label || "Loading…") +
     "</p></div>";
 }
+
 function notify(message) {
   const toast = document.getElementById("toast");
   toast.textContent = message;
@@ -77,39 +117,19 @@ function notify(message) {
   clearTimeout(toast._timer);
   toast._timer = setTimeout(() => toast.classList.remove("show"), 3600);
 }
-function pageIndex(number, label) {
-  return (
-    '<div class="page-index"><span>' +
-    esc(number) +
-    " / " +
-    esc(label) +
-    "</span></div>"
-  );
-}
-function notice(label, heading, text, command) {
-  return (
-    '<div class="notice"><div><span class="micro micro-orange">' +
-    esc(label) +
-    "</span><h3>" +
-    esc(heading) +
-    "</h3><p>" +
-    esc(text) +
-    "</p></div>" +
-    (command ? "<code>" + esc(command) + "</code>" : "") +
-    "</div>"
-  );
-}
+
 async function api(path, options) {
   const response = await fetch(path, options);
   let payload;
   try {
     payload = await response.json();
   } catch {
-    throw Error("The local service did not return data.");
+    throw Error("The local server did not return valid JSON.");
   }
   if (!response.ok) throw Error(payload.error || "Request failed");
   return payload;
 }
+
 async function post(path, data) {
   return api(path, {
     method: "POST",
@@ -120,190 +140,398 @@ async function post(path, data) {
     body: JSON.stringify(data),
   });
 }
+
 function params(data) {
   const p = new URLSearchParams(data);
   p.set("presentation", presentation.checked ? "true" : "false");
   return p.toString();
 }
+
+function eventOptions(selectedId) {
+  return (state.bootstrap.events || [])
+    .map(
+      (e) =>
+        '<option value="' +
+        esc(e.id) +
+        '"' +
+        (e.id === selectedId ? " selected" : "") +
+        ">" +
+        esc(e.name) +
+        "</option>",
+    )
+    .join("");
+}
+
 function changePage(page) {
-  if (!["briefing", "classify", "replay", "sitrep", "review", "results"].includes(page))
-    page = "briefing";
+  if (!["briefing", "classify", "replay", "sitrep", "review", "results"].includes(page)) {
+    page = "classify";
+  }
   state.page = page;
   state.playing = false;
   clearInterval(state.timer);
   document
-    .querySelectorAll(".nav-item")
+    .querySelectorAll(".nav-tab")
     .forEach((b) => b.classList.toggle("active", b.dataset.page === page));
-  document.getElementById("briefing-link").classList.toggle("active", page === "briefing");
+  document.getElementById("briefing-link")?.classList.toggle("active", page === "briefing");
   history.replaceState(null, "", "#" + page);
   window.scrollTo(0, 0);
   render();
 }
 
-function briefingModelHtml(result) {
-  if (!result)
-    return '<div class="briefing-model-await"><span>READY TO RUN / ON THIS LAPTOP</span><strong>One post. Four decisions.</strong><p>Run the prepared case to see what the model returns and whether it asks for human review.</p></div>';
-  const decisions = result.heads.map((head, i) => {
-    const label = head.status === "predicted" ? head.label || "Undecided" :
-      head.status === "gated" ? "Skipped" : "Not applicable";
-    return '<div class="briefing-model-tile"><small>0' + (i + 1) + ' / ' + esc(head.name) +
-      '</small><strong>' + esc(label) + '</strong><span>' +
-      (head.status === "predicted" ? pct(head.probability) + " MODEL CONFIDENCE" :
-        head.status === "gated" ? "DEPENDS ON FIRST DECISION" : "NO SCORE") +
-      '</span></div>';
-  }).join("");
-  return '<div class="briefing-model-status ' + (result.abstain ? "is-abstained" : "") +
-    '"><span>' + (result.abstain ? "MODEL ABSTAINED · HUMAN REVIEW" : "MODEL RESULT") +
-    '</span><strong>' + esc(result.abstain ?
-      reviewReason(result.abstain_reason) :
-      result.model) +
-    '</strong></div><div class="briefing-model-tiles">' + decisions + '</div>' +
-    (result.origin ? '<div class="briefing-origin"><span>IMAGE ORIGIN / ' +
-      esc(displayName(result.origin.status)) + '</span><strong>' +
-      esc(result.origin.event ? "Earlier indexed in " + result.origin.event : "No earlier indexed match") +
-      '</strong></div>' : "");
+/* --------------------------------------------------------- 01 Check a Post */
+const HEAD_QUESTIONS = {
+  informative: "Is this useful disaster info?",
+  humanitarian: "What humanitarian need?",
+  severity: "Visible damage level?",
+  disaster_type: "What disaster type?",
+};
+
+function spotlightHtml(data) {
+  if (!data?.available) {
+    return (
+      '<div class="card"><div class="spotlight-head"><h2>How SAKSHI checks a post</h2>' +
+      badge("4 Checks", "primary") +
+      "</div>" +
+      '<p class="spotlight-copy">1. Classifies usefulness, humanitarian need, damage level, and disaster type.<br>' +
+      "2. Searches the dated photo archive to catch recycled disaster photos.<br>" +
+      "3. Flags uncertain predictions for human review instead of guessing.<br>" +
+      "4. Highlights the exact words and image regions behind each answer.</p></div>"
+    );
+  }
+  return (
+    '<div class="card"><div class="spotlight-head"><h2>Real Example: Recycled Photo Caught</h2>' +
+    badge("Flagged for Review", "bad") +
+    "</div>" +
+    '<div class="photo-pair">' +
+    '<figure><img src="' + esc(data.current_image) + '" alt="Flood photo posted during Hurricane Maria">' +
+    "<figcaption><b>" + esc(data.current_event) + "</b><span>" + esc(data.current_date) + "</span></figcaption></figure>" +
+    '<figure><img src="' + esc(data.origin_image) + '" alt="Earlier flood photo from Hurricane Irma">' +
+    "<figcaption><b>" + esc(data.origin_event) + "</b><span>" + esc(data.origin_date) + "</span></figcaption></figure>" +
+    "</div>" +
+    '<p class="spotlight-copy">The same flood photo appeared in <strong>Hurricane Irma</strong> 7 days before it was posted during <strong>Hurricane Maria</strong> (visual match score: ' +
+    esc(64 - Number(data.phash_distance || 0)) +
+    "/64). SAKSHI blocks recycled images from supporting report claims.</p>" +
+    '<div class="spotlight-actions">' +
+    '<button type="button" id="analyze-featured" class="btn btn-primary btn-sm">Run Live Check on This Case</button>' +
+    '<button type="button" id="open-replay-btn" class="btn btn-sm">See in Event Timeline</button>' +
+    "</div></div>"
+  );
 }
 
-function briefingHtml(caseData, sitrep) {
-  const hasCase = Boolean(caseData?.available);
-  const sentences = sitrep?.available ? sitrep.sentences : [];
-  const accepted = sentences.find((s) => s.accepted && s.id === "S3") || sentences.find((s) => s.accepted);
-  const rejected = sentences.find((s) => !s.accepted && s.failed_gates?.some((g) => g.name === "number")) ||
-    sentences.find((s) => !s.accepted);
-  const metrics = state.bootstrap.headline_metrics || [];
-  const metricBars = metrics.map((metric, i) => {
-    const value = Number(metric.value);
-    return '<div class="briefing-score-row ' + (value < 0.5 ? "weak" : "") +
-      '"><div><span>0' + (i + 1) + ' / ' + esc(metric.label) + '</span><strong>' +
-      esc(value.toFixed(3)) + '</strong></div><i><b style="width:' +
-      Math.max(0, Math.min(100, value * 100)).toFixed(1) + '%"></b></i></div>';
-  }).join("");
-  const photos = hasCase ? '<div class="briefing-photo-pair"><figure><img src="' +
-    esc(caseData.current_image) + '" alt="Image indexed with a Hurricane Maria post"><figcaption><b>HURRICANE MARIA</b><span>' +
-    esc(caseData.current_date) + '</span></figcaption></figure><figure><img src="' +
-    esc(caseData.origin_image) + '" alt="Earlier indexed Hurricane Irma image"><figcaption><b>HURRICANE IRMA</b><span>' +
-    esc(caseData.origin_date) + '</span></figcaption></figure></div>' :
-    '<div class="briefing-photo-unavailable">The pinned image pair is unavailable on this machine.</div>';
-  const sceneNav = '<nav class="briefing-chapters" aria-label="Briefing scenes"><span>FIELD BRIEFING / 04 SCENES</span>' +
-    ['THE IMAGE', 'THE MODEL', 'THE CLAIM', 'THE RECORD'].map((label, i) =>
-      '<button type="button" data-briefing-step="' + i + '" class="' +
-      (state.briefingStep === i ? 'active' : '') + '">0' + (i + 1) + ' ' + label + '</button>').join('') +
-    '<span>← → TO NAVIGATE</span></nav>';
-  return '<div class="briefing">' + sceneNav +
-    '<section class="briefing-scene briefing-cover" id="briefing-scene-0"><div class="briefing-cover-copy">' +
-    '<div class="briefing-eyebrow"><span>CASE FILE / 01</span><span>SYSTEM FLAG · REVIEW PENDING</span></div>' +
-    '<div><h1>One image.<br><em>Two events.</em></h1><p>The same flood photograph appears in a Maria post and an earlier indexed Irma record. The system flags reuse; a reviewer decides what the match means.</p></div>' +
-    '<div class="briefing-cover-foot"><div><strong>07</strong><span>DAYS BETWEEN<br>INDEXED APPEARANCES</span></div><button type="button" data-briefing-step="1">FOLLOW THE EVIDENCE <b>↓</b></button></div></div>' +
-    '<div class="briefing-cover-visual"><div class="briefing-visual-top"><span>PREPARED CASE / FACE-BLURRED</span><span>EARLIER IMAGE MATCH FOUND</span></div>' + photos +
-    '<div class="briefing-visual-bottom">EARLIER MATCH FOUND · ORIGIN NEEDS REVIEW</div></div></section>' +
-    '<section class="briefing-scene briefing-model" id="briefing-scene-1"><div class="briefing-section-head"><span>02 / LIVE MODEL</span><span>FOUR DECISIONS · HUMAN REVIEW</span></div>' +
-    '<div class="briefing-model-layout"><div class="briefing-model-copy"><h2>What does<br>the model <em>see?</em></h2><p>Run this post once. The model returns four decisions and flags uncertain ones for a person to review.</p>' +
-    '<button type="button" id="briefing-run" class="briefing-run" ' + (hasCase ? '' : 'disabled') + '>RUN THIS CASE LIVE <span>↗</span></button>' +
-    '<small>THE FIRST RUN LOADS CACHED MODEL WEIGHTS.</small></div><div id="briefing-model-output">' +
-    briefingModelHtml(state.briefingAnalysis) + '</div></div><button class="briefing-next" type="button" data-briefing-step="2">NEXT / THE CLAIM <span>↓</span></button></section>' +
-    '<section class="briefing-scene briefing-claim" id="briefing-scene-2"><div class="briefing-section-head"><span>03 / REPORT CHECK</span><span>HURRICANE MARIA · EXAMPLE WINDOW</span></div>' +
-    '<div class="briefing-claim-top"><div><h2>A claim must<br><em>earn its place.</em></h2><p>A sentence stays only when its cited evidence passes the automatic checks. Here is one kept claim and one stopped claim.</p></div>' +
-    '<div class="briefing-verdict"><span>AUTOMATIC CHECK OF CITED POSTS</span><strong>' +
-    (sitrep?.available ? pct(sitrep.rates.final) : '—') + '</strong><small>OF ORIGINAL DRAFT CLAIMS PASSED THE CHECKS</small><p>Machine checked. Human factual review is still pending.</p></div></div>' +
-    '<div class="briefing-claim-pair"><article><span>CLAIM CLEARED / ' + esc(accepted?.id || '—') +
-    '</span><p>' + esc(accepted?.text || 'No accepted claim in this window.') + '</p><small>CITED POST / ' +
-    esc((accepted?.citations || []).join(', ') || 'NONE') + '</small></article><article class="stopped"><span>CLAIM STOPPED / ' +
-    esc(rejected?.id || '—') + '</span><p>' + esc(rejected?.text || 'No rejected claim in this window.') +
-    '</p><small>' + esc(rejected?.failed_gates?.some((g) => g.name === 'number')
-      ? 'THE NUMBER IS NOT SUPPORTED BY THE CITED POSTS'
-      : 'THE AUTOMATIC CHECKS DID NOT SUPPORT THIS CLAIM') +
-    '</small></article></div><button class="briefing-next" type="button" data-briefing-step="3">NEXT / THE RECORD <span>↓</span></button></section>' +
-    '<section class="briefing-scene briefing-record" id="briefing-scene-3"><div class="briefing-section-head"><span>04 / TEST RESULTS</span><span>OFFICIAL TEST · THREE RUNS</span></div>' +
-    '<div class="briefing-record-layout"><div><h2>Where it<br><em>struggles.</em></h2><p>The model performs differently across tasks. Damage severity is its weakest result on the official test sets.</p>' +
-    '<a href="#results" class="briefing-record-link">OPEN THE FULL RESEARCH RECORD <span>↗</span></a></div><div class="briefing-scores">' + metricBars +
-    '<small>0.0 <span>OFFICIAL TEST SCORE · HIGHER IS BETTER</span> 1.0</small></div></div>' +
-    '<div class="briefing-exit"><span>THE EVIDENCE IS OPEN TO INSPECTION.</span><div><a href="#classify">INVESTIGATE ↗</a><a href="#replay">EVENT REPLAY ↗</a><a href="#sitrep">SITREP ↗</a><a href="#review">REVIEW ↗</a></div></div></section></div>';
+function classifyShell() {
+  return (
+    '<div class="page-head"><div><h1>Check a Disaster Post</h1>' +
+    "<p>Paste crisis text, upload a photo, or click a demo preset below. SAKSHI classifies the post, checks whether the photo was reused from an earlier disaster, and explains what moved each answer.</p>" +
+    "</div></div>" +
+    '<div class="preset-bar"><span class="preset-label">Quick 1-click demos:</span>' +
+    '<button type="button" class="preset-btn" data-preset="recycled">1. Recycled Flood Photo (Maria vs. Irma)</button>' +
+    '<button type="button" class="preset-btn" data-preset="damage">2. Urgent Damage Report (Text)</button>' +
+    '<button type="button" class="preset-btn" data-preset="irrelevant">3. Non-Disaster Tweet (Skipped Heads)</button>' +
+    "</div>" +
+    '<div class="classify-grid">' +
+    '<form id="classify-form" class="card">' +
+    '<div class="field"><label for="post-text">Post text (English)</label>' +
+    '<textarea id="post-text" placeholder="Example: Bridge collapsed on Highway 10 after heavy flooding in San Juan, families need shelter and drinking water."></textarea></div>' +
+    '<label class="upload-zone" id="upload-drop">' +
+    '<input id="post-image" type="file" accept="image/jpeg,image/png,image/webp" />' +
+    '<span id="upload-preview-host"></span>' +
+    '<span class="upload-copy"><strong>Add a photo (optional)</strong><small>JPEG, PNG, or WebP up to 10 MB · Faces blurred automatically when Blur Faces is on</small></span>' +
+    "</label>" +
+    '<div class="context-grid">' +
+    '<div class="field"><label for="context-event">Disaster event (optional, for photo-origin check)</label>' +
+    '<select id="context-event"><option value="">No event context</option>' +
+    eventOptions("") +
+    "</select></div>" +
+    '<div class="field"><label for="context-time">Post date &amp; time (UTC)</label>' +
+    '<input id="context-time" type="datetime-local" value="2017-09-25T12:00" /></div>' +
+    "</div>" +
+    '<div class="form-actions">' +
+    '<span class="form-note">Runs 100% locally on CPU · Text-only, photo-only, or both supported</span>' +
+    '<button class="btn btn-primary" type="submit" id="analyze-submit">Analyze Post</button>' +
+    "</div></form>" +
+    '<div id="featured-case">' + spotlightHtml(state.featuredCase) + "</div>" +
+    "</div>" +
+    '<div id="classify-output"></div>'
+  );
 }
 
-function goBriefingStep(value) {
-  const step = Math.max(0, Math.min(3, Number(value)));
-  state.briefingStep = step;
-  document.querySelectorAll('.briefing-chapters button').forEach((button) =>
-    button.classList.toggle('active', Number(button.dataset.briefingStep) === step));
-  document.getElementById('briefing-scene-' + step)?.scrollIntoView({behavior:'instant',block:'start'});
+function classifyOutput(result) {
+  if (!result) return "";
+  const statusBanner = result.abstain
+    ? banner(
+        "warn",
+        "Needs Human Review — Model Abstained",
+        plainReason(result.abstain_reason) +
+          ". Instead of guessing, SAKSHI flags this post for a human reviewer.",
+      )
+    : banner(
+        "ok",
+        "Confident Automated Classification",
+        "All active predictions cleared confidence thresholds (" + esc(result.model) + ").",
+      );
+
+  const langWarning = result.non_english
+    ? banner(
+        "warn",
+        "Non-English text detected",
+        "This model was trained on English crisis posts. Treat the predictions with extra care.",
+      )
+    : "";
+
+  const answerCards = result.heads
+    .map((head) => {
+      const predicted = head.status === "predicted";
+      const val = predicted
+        ? head.label || "Undecided"
+        : head.status === "gated"
+          ? "Skipped (not disaster-related)"
+          : "Needs a photo";
+      const width = predicted ? Math.max(0, Math.min(100, Math.round(Number(head.probability) * 100))) : 0;
+      return (
+        '<div class="answer-card' +
+        (predicted ? "" : " is-skipped") +
+        '">' +
+        '<span class="answer-q">' + esc(HEAD_QUESTIONS[head.key] || head.name) + "</span>" +
+        '<div class="answer-val">' + esc(val) + "</div>" +
+        '<div class="conf-row"><div class="conf-meta"><span>' +
+        esc(head.name) +
+        "</span><span>" +
+        (predicted ? pct(head.probability) + " confidence" : "Not scored") +
+        '</span></div><div class="conf-track"><i style="width:' +
+        width +
+        '%"></i></div></div></div>'
+      );
+    })
+    .join("");
+
+  const cleanedPost =
+    result.text || result.image
+      ? '<div class="card cleaned-post">' +
+        (result.image ? '<img src="' + result.image + '" alt="Analyzed post image" />' : "") +
+        "<div>" +
+        badge("Cleaned Input (handles & URLs removed)", "neutral") +
+        "<p>" +
+        esc(result.text || "Photo-only post (no text provided).") +
+        "</p></div></div>"
+      : "";
+
+  const originInfo = result.origin ? plainOriginStatus(result.origin.status) : null;
+  const originCard = result.origin
+    ? '<div class="card insight-card"><h3>Photo History Check (Provenance)</h3>' +
+      badge(originInfo.text, originInfo.tone) +
+      '<p style="margin:8px 0 0;font-size:0.86rem;color:var(--ink-muted)">' +
+      (result.origin.event
+        ? "Earliest indexed match: <strong>" +
+          esc(result.origin.event) +
+          "</strong> (" +
+          esc(result.origin.date || "date unavailable") +
+          ")."
+        : "No earlier copy was found in the local dated disaster archive. Note: absence in this local archive does not prove novelty across the open web.") +
+      "</p>" +
+      (result.origin.image
+        ? '<img class="origin-thumb" src="' + result.origin.image + '" alt="Earliest matching photo in archive" />'
+        : "") +
+      "</div>"
+    : '<div class="card insight-card"><h3>Photo History Check (Provenance)</h3>' +
+      badge("No photo uploaded", "neutral") +
+      '<p style="margin:8px 0 0;font-size:0.86rem;color:var(--ink-muted)">Upload a disaster photo (or run the Recycled Photo demo) to check whether it appeared in an earlier disaster.</p></div>';
+
+  const textPct = Math.round((result.modality?.text || 0) * 100);
+  const imgPct = Math.round((result.modality?.image || 0) * 100);
+  const balanceCard =
+    '<div class="card insight-card"><h3>Text vs. Image Balance</h3>' +
+    '<p style="margin:0;font-size:0.84rem;color:var(--ink-muted)">How much the model\'s fusion gate relied on the caption versus the photograph.</p>' +
+    '<div class="balance-bar"><span class="balance-text" style="width:' +
+    textPct +
+    '%"></span><span class="balance-image" style="width:' +
+    imgPct +
+    '%"></span></div>' +
+    '<div class="balance-legend"><span>Text: ' +
+    textPct +
+    "%</span><span>Image: " +
+    imgPct +
+    "%</span></div></div>";
+
+  const predictedHeads = result.heads.filter((h) => h.status === "predicted");
+  const xaiSection = predictedHeads.length
+    ? '<div class="card xai-card"><div class="spotlight-head"><h2>Why did the AI decide this?</h2>' +
+      badge("On-Demand Explainability", "primary") +
+      "</div>" +
+      '<p class="spotlight-copy" style="margin-bottom:8px">Click any decision below to highlight the exact words and photo regions that influenced the model.</p>' +
+      '<div class="xai-pills" id="xai-pills">' +
+      predictedHeads
+        .map(
+          (h) =>
+            '<button type="button" class="xai-pill" data-explain-head="' +
+            esc(h.key) +
+            '">' +
+            esc(h.name) +
+            ": " +
+            esc(h.label || "") +
+            "</button>",
+        )
+        .join("") +
+      '</div><div id="explain-output" aria-live="polite"></div></div>'
+    : "";
+
+  return (
+    '<div class="verdict-wrap">' +
+    '<div class="section-bar"><h2>Analysis Result</h2><span>Model: ' +
+    esc(result.model) +
+    (result.calibrated ? " · Calibrated probabilities" : " · Uncalibrated") +
+    "</span></div>" +
+    statusBanner +
+    langWarning +
+    '<div class="answers-grid">' +
+    answerCards +
+    "</div>" +
+    cleanedPost +
+    '<div class="insights-grid">' +
+    originCard +
+    balanceCard +
+    "</div>" +
+    xaiSection +
+    "</div>"
+  );
 }
 
-async function runBriefingCase() {
-  const button = document.getElementById('briefing-run');
-  if (!button) return;
-  button.disabled = true;
-  button.textContent = 'RUNNING LOCAL MODEL…';
+function explanationHtml(result, headKey, classification) {
+  if (!result) return "";
+  const head = classification.heads.find((item) => item.key === headKey);
+  const hasWords = Array.isArray(result.words) && result.words.length > 0;
+  const hasImage = Boolean(result.heatmap);
+  const max = Math.max(0.001, ...(result.words || []).map((w) => Math.abs(w.score)));
+
+  const wordPanel = hasWords
+    ? '<div class="xai-panel"><h4>Words that moved this answer</h4><div class="xai-word-flow">' +
+      result.words
+        .map((w) => {
+          const alpha = Math.min(0.45, 0.08 + (0.37 * Math.abs(w.score)) / max).toFixed(3);
+          const rgb = w.score < 0 ? "185,28,28" : "29,78,216";
+          return (
+            '<span class="xai-word" style="background:rgba(' +
+            rgb +
+            "," +
+            alpha +
+            ')" title="Attribution score: ' +
+            esc(Number(w.score).toFixed(3)) +
+            '">' +
+            esc(w.text) +
+            "</span>"
+          );
+        })
+        .join(" ") +
+      '</div><div class="xai-legend"><span><i class="swatch-pos"></i>Supported this answer</span><span><i class="swatch-neg"></i>Opposed this answer</span></div></div>'
+    : "";
+
+  const visualPanel = hasImage
+    ? '<div class="xai-panel"><h4>Where the model looked in the photo</h4><div class="xai-images">' +
+      (classification.image
+        ? '<figure><img src="' + esc(classification.image) + '" alt="Original photo" /><figcaption>Original Photo</figcaption></figure>'
+        : "") +
+      '<figure><img src="' + esc(result.heatmap) + '" alt="AI focus heatmap" /><figcaption>Model Focus Map</figcaption></figure>' +
+      '</div><p style="margin:8px 0 0;font-size:0.78rem;color:var(--ink-muted)">Warmer regions had stronger influence on this specific prediction.</p></div>'
+    : "";
+
+  return (
+    '<div style="padding-top:4px">' +
+    '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+    badge(head?.name || displayName(headKey), "primary") +
+    "<strong>" + esc(head?.label || "No label") + "</strong>" +
+    '<span style="font-size:0.84rem;color:var(--ink-muted)">(' + pct(head?.probability) + " confidence)</span>" +
+    "</div>" +
+    '<div class="xai-body">' +
+    (wordPanel || "") +
+    (visualPanel || "") +
+    (!wordPanel && !visualPanel
+      ? '<p style="font-size:0.86rem;color:var(--ink-muted)">No word or image attribution is available for this decision.</p>'
+      : "") +
+    "</div>" +
+    '<details class="xai-details"><summary>How this explanation works (technical note)</summary>' +
+    "<p>" +
+    (hasWords ? "Text highlights use signed Integrated Gradients (" + esc(result.steps || "—") + " steps). " : "") +
+    (hasImage ? "Image overlays use Grad-CAM over the 14×14 CLIP ViT patch grid projected onto the photo. " : "") +
+    "Explanations show what the model relied on—they do not prove factual truth.</p></details></div>"
+  );
+}
+
+function bindXaiPills() {
+  const host = document.getElementById("xai-pills");
+  const out = document.getElementById("explain-output");
+  if (!host || !out) return;
+
+  const paintActive = () => {
+    host.querySelectorAll("[data-explain-head]").forEach((btn) =>
+      btn.classList.toggle("active", btn.dataset.explainHead === state.selectedXaiHead),
+    );
+    if (state.selectedXaiHead && state.explanations[state.selectedXaiHead]) {
+      out.innerHTML = explanationHtml(
+        state.explanations[state.selectedXaiHead],
+        state.selectedXaiHead,
+        state.classify,
+      );
+    }
+  };
+
+  host.querySelectorAll("[data-explain-head]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const head = btn.dataset.explainHead;
+      state.selectedXaiHead = head;
+      if (state.explanations[head]) {
+        paintActive();
+        return;
+      }
+      paintActive();
+      out.innerHTML = '<div class="loading-box" style="padding:24px"><span class="spinner"></span><p>Computing explanation on CPU…</p></div>';
+      const token = state.classify.token;
+      try {
+        const res = await post("/api/explain", {
+          token,
+          head,
+          presentation: presentation.checked,
+        });
+        if (state.classify?.token !== token) return;
+        state.explanations[head] = res;
+        paintActive();
+      } catch (err) {
+        out.innerHTML = banner("bad", "Could not compute explanation", err.message);
+      }
+    });
+  });
+
+  paintActive();
+}
+
+async function runFeaturedInClassify() {
+  const btn = document.getElementById("analyze-featured");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Running local model…";
+  }
+  const output = document.getElementById("classify-output");
+  if (output) {
+    output.innerHTML = '<div class="loading-box" style="padding:32px"><span class="spinner"></span><p>Analyzing Hurricane Maria / Irma flood case locally…</p></div>';
+  }
   try {
-    state.briefingAnalysis = await post('/api/featured-analysis', {presentation:presentation.checked});
-    state.classify = state.briefingAnalysis;
+    state.classify = await post("/api/featured-analysis", {
+      presentation: presentation.checked,
+    });
     state.explanations = {};
-    const output = document.getElementById('briefing-model-output');
-    if (output) output.innerHTML = briefingModelHtml(state.briefingAnalysis);
-  } catch (error) {
-    notify(error.message);
+    state.selectedXaiHead = null;
+    if (output) {
+      output.innerHTML = classifyOutput(state.classify);
+      bindXaiPills();
+      output.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  } catch (err) {
+    notify(err.message);
+    if (output) output.innerHTML = banner("bad", "Analysis failed", err.message);
   } finally {
-    button.disabled = false;
-    button.innerHTML = 'RUN THIS CASE LIVE <span>↗</span>';
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Run Live Check on This Case";
+    }
   }
-}
-
-async function renderBriefing() {
-  const version = ++requestVersion;
-  loading('Opening the field briefing');
-  try {
-    const [caseData, sitrep] = await Promise.all([
-      state.featuredCase || api('/api/featured-case'),
-      state.briefingSitrep || api('/api/sitrep?' + params({event:'hurricane_maria',window:2})),
-    ]);
-    if (version !== requestVersion) return;
-    state.featuredCase = caseData;
-    state.briefingSitrep = sitrep;
-    view.innerHTML = briefingHtml(caseData, sitrep);
-    document.querySelectorAll('[data-briefing-step]').forEach((button) =>
-      button.addEventListener('click', () => goBriefingStep(button.dataset.briefingStep)));
-    document.getElementById('briefing-run')?.addEventListener('click',runBriefingCase);
-    if (state.briefingStep) goBriefingStep(state.briefingStep);
-  } catch (error) {
-    view.innerHTML = notice('BRIEFING ERROR','Could not load the briefing',error.message,'');
-  }
-}
-
-function radarArt() {
-  return (
-    '<svg viewBox="0 0 600 510" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-    '<path d="M-20 427C69 410 118 363 168 332S301 308 331 237 379 136 480 130 550 86 620 62" stroke="#A8C8FF" stroke-width="2" opacity=".75"/>' +
-    '<path d="M-30 455C71 421 103 384 179 379S291 347 340 278 410 239 504 189 575 144 630 140" stroke="#4368FF" stroke-width="3"/>' +
-    '<path d="M-20 379C53 362 127 300 190 296S305 287 341 199 391 104 493 100 551 54 620 26" stroke="#EEF3FB" opacity=".43"/>' +
-    '<circle cx="340" cy="278" r="8" fill="#4368FF"/><circle cx="340" cy="278" r="23" stroke="#4368FF" opacity=".6"/>' +
-    '<circle cx="504" cy="189" r="5" fill="#EEF3FB"/><circle cx="179" cy="379" r="5" fill="#EEF3FB"/>' +
-    '<path d="M40 48h115M40 60h72M414 449h147M458 461h103" stroke="#A8C8FF" opacity=".7"/>' +
-    '<text x="41" y="85" fill="#A8C8FF" font-size="10" letter-spacing="4">SIGNAL DETECTED</text><text x="420" y="435" fill="#A8C8FF" font-size="10" letter-spacing="4">MODEL / HUMAN</text></svg>' +
-    '<span class="visual-cross"></span><span class="visual-caption">FIG. 01 / TRACE THE EVIDENCE</span>'
-  );
-}
-
-function featuredCaseHtml(data) {
-  if (!data?.available) return radarArt();
-  return (
-    '<div class="case-study"><div class="case-top"><span>FROM THE FROZEN PROVENANCE REPLAY</span><strong><i></i> SYSTEM FLAG / REVIEW PENDING</strong></div>' +
-    '<div class="case-pair"><figure><div class="case-photo"><img src="' +
-    esc(data.current_image) +
-    '" alt="Image posted during Hurricane Maria"></div><figcaption><b>' +
-    esc(data.current_event) +
-    "</b><span>" +
-    esc(data.current_date) +
-    '</span></figcaption></figure><span class="case-arrow" aria-hidden="true">↔</span><figure><div class="case-photo"><img src="' +
-    esc(data.origin_image) +
-    '" alt="Earlier indexed image from Hurricane Irma"></div><figcaption><b>' +
-    esc(data.origin_event) +
-    "</b><span>" +
-    esc(data.origin_date) +
-    "</span></figcaption></figure></div>" +
-    '<div class="case-bottom"><div><small>PERCEPTUAL HASH DISTANCE</small><strong>' +
-    esc(data.phash_distance) +
-    '<em> / 64</em></strong></div><p>The same flood photograph appears in two event records. The system flags the earlier indexed source for review.</p></div>' +
-    '<div class="case-actions"><button type="button" id="analyze-featured" class="case-link">RUN LIVE ANALYSIS <span>↗</span></button><a class="case-link" href="#replay">OPEN EVENT REPLAY <span>↗</span></a></div></div>'
-  );
 }
 
 async function renderFeaturedCase() {
@@ -317,254 +545,50 @@ async function renderFeaturedCase() {
     }
   }
   if (state.page !== "classify" || !host.isConnected) return;
-  host.classList.toggle("is-case", Boolean(state.featuredCase.available));
-  host.innerHTML = featuredCaseHtml(state.featuredCase);
-  host.querySelector("#analyze-featured")?.addEventListener("click", analyzeFeaturedCase);
-}
-
-async function analyzeFeaturedCase() {
-  const button = document.getElementById("analyze-featured");
-  if (!button) return;
-  button.disabled = true;
-  button.textContent = "RUNNING LOCAL MODEL…";
-  try {
-    state.classify = await post("/api/featured-analysis", {
-      presentation: presentation.checked,
-    });
-    state.explanations = {};
-    const output = document.getElementById("classify-output");
-    if (output) {
-      output.innerHTML = classifyOutput(state.classify);
-      bindExplanation();
-      output.scrollIntoView({ behavior: "smooth" });
-    }
-  } catch (error) {
-    notify(error.message);
-  } finally {
-    button.disabled = false;
-    button.innerHTML = "RUN LIVE ANALYSIS <span>↗</span>";
-  }
-}
-
-function classifyShell() {
-  return (
-    '<div class="page"><div class="page-inner">' +
-    pageIndex("01", "INVESTIGATE") +
-    '<section class="hero"><div class="hero-copy"><div class="hero-kicker">SITUATIONAL AWARENESS / LIVE ANALYSIS</div><div><h1>One post.<br><em>Four answers.</em></h1><p>Add text, an image, or both. The model classifies the post, checks earlier image appearances, and flags uncertainty for review.</p></div><div class="hero-foot"><span class="pulse"></span> CPU INFERENCE <span class="slash">/</span> LOCAL ONLY <span class="slash">/</span> HUMAN REVIEW</div></div><div class="hero-visual' +
-    (state.featuredCase?.available ? " is-case" : "") +
-    '" id="featured-case">' +
-    featuredCaseHtml(state.featuredCase) +
-    "</div></section>" +
-    '<div class="ribbon"><div class="ribbon-cell"><small>01 / READ</small><strong>Four <em>decisions</em></strong></div><div class="ribbon-cell"><small>02 / TRACE</small><strong>Image <em>origin</em></strong></div><div class="ribbon-cell"><small>03 / EXPLAIN</small><strong>Evidence <em>map</em></strong></div><div class="ribbon-cell"><small>04 / ESCALATE</small><strong>Human <em>review</em></strong></div></div>' +
-    title("The input desk", "TEXT / IMAGE / CONTEXT") +
-    '<form id="classify-form"><div class="investigate-grid"><div class="investigate-text"><div class="field"><label for="post-text">01 / POST TEXT</label><textarea id="post-text" placeholder="Paste the crisis post here. Handles and links are removed from every displayed result."></textarea></div><div class="form-foot"><div class="form-help">Text-only and image-only posts are supported. This model was trained on English-language crisis data.</div><button class="button orange" type="submit">ANALYZE POST &nbsp; ↗</button></div></div><div class="investigate-media"><div><span class="field-label">02 / VISUAL EVIDENCE</span><label class="upload-drop" id="upload-drop"><input id="post-image" type="file" accept="image/jpeg,image/png,image/webp"><strong>Drop an image into the record.</strong><small>JPEG / PNG / WEBP · 10 MB MAXIMUM</small></label></div><div class="context-row"><div class="field"><label for="context-event">03 / EVENT CONTEXT</label><select id="context-event"><option value="">No event context</option>' +
-    eventOptions() +
-    '</select></div><div class="field"><label for="context-time">04 / POST TIME (UTC)</label><input id="context-time" type="datetime-local" value="2017-09-25T12:00"></div></div></div></div></form><div id="classify-output"></div></div></div>'
-  );
-}
-
-function eventOptions() {
-  return (state.bootstrap.events || [])
-    .map(
-      (e) => '<option value="' + esc(e.id) + '">' + esc(e.name) + "</option>",
-    )
-    .join("");
-}
-
-function classifyOutput(result) {
-  if (!result) return "";
-  const heads = result.heads
-    .map(
-      (head) =>
-        '<div class="decision-tile"><small>' +
-        esc(head.name) +
-        "</small><strong>" +
-        esc(
-          head.status === "unavailable"
-            ? "Not applicable"
-            : head.status === "gated"
-              ? "Gated by informative"
-              : head.label || "Undecided",
-        ) +
-        "</strong><span>" +
-        esc(
-          head.status === "predicted"
-            ? pct(head.probability) + " CALIBRATED"
-            : "N/A",
-        ) +
-        "</span></div>",
-    )
-    .join("");
-  const origin = result.origin
-    ? '<div class="technical-card"><h3>IMAGE ORIGIN / INDEXED ARCHIVE</h3>' +
-      pill(
-        displayName(result.origin.status),
-        result.origin.status === "recycled" ? "red" : "dark",
-      ) +
-      "<p>" +
-      (result.origin.event
-        ? "Earliest indexed match: <b>" +
-          esc(result.origin.event) +
-          "</b> / " +
-          esc(result.origin.date || "date unavailable")
-        : "No earlier indexed image was matched with the available context.") +
-      "</p>" +
-      (result.origin.image
-        ? '<img class="heatmap-image" src="' +
-          result.origin.image +
-          '" alt="Earliest indexed visual match">'
-        : "") +
-      "</div>"
-    : "";
-  return (
-    title("The model reading", esc(result.model) + (result.calibrated ? " / CALIBRATED" : " / UNCALIBRATED ? review thresholds not fitted")) +
-    (result.non_english
-      ? notice(
-          "LANGUAGE CHECK",
-          "Interpret with care",
-          "The model was trained on English-language posts.",
-          "",
-        )
-      : "") +
-    '<div class="analysis-layout"><div class="evidence-portrait ' +
-    (!result.image ? "empty" : "") +
-    '">' +
-    (result.image
-      ? '<img src="' + result.image + '" alt="Uploaded visual evidence">'
-      : "") +
-    '<span class="corner">INPUT / 01</span></div><div><div style="margin-bottom:13px">' +
-    pill(
-      result.abstain
-        ? "ABSTAINED · " + reviewReason(result.abstain_reason)
-        : "CLASSIFICATION RETURNED",
-      result.abstain ? "orange" : "dark",
-    ) +
-    '</div><div class="decision-columns">' +
-    heads +
-    "</div></div></div>" +
-    (result.text
-      ? '<div class="technical-card" style="margin-top:25px"><h3>CLEANED POST TEXT</h3><p>' +
-        esc(result.text) +
-        "</p></div>"
-      : "") +
-    '<div class="result-lower"><div class="technical-card"><h3>MODALITY RELIANCE / LEARNED FUSION GATE</h3><div class="reliance-bar"><span style="width:' +
-    Math.round((result.modality.text || 0) * 100) +
-    '%"></span><span style="width:' +
-    Math.round((result.modality.image || 0) * 100) +
-    '%"></span></div><div class="bar-key"><span>TEXT ' +
-    pct(result.modality.text) +
-    "</span><span>IMAGE " +
-    pct(result.modality.image) +
-    "</span></div></div>" +
-    origin +
-    "</div>" +
-    title("What moved the decision", "XAI / ON DEMAND") +
-    '<div class="notice xai-control"><div><span class="micro micro-orange">MODEL EXPLANATION</span>' +
-    (result.image
-      ? '<h3>What influenced each answer?</h3><p>Choose one decision and show its evidence. Choose another to compare them.</p>'
-      : '<h3>Which words influenced this answer?</h3><p>Choose a decision to see which words supported or opposed it.</p>') +
-    '</div><div class="xai-control-actions"><label for="explain-head">WHICH DECISION?</label><select id="explain-head" class="select">' +
-    result.heads
-      .filter((h) => h.status === "predicted")
-      .map(
-        (h) =>
-          '<option value="' + esc(h.key) + '">' + esc(h.name) + "</option>",
-      )
-      .join("") +
-    '</select><button id="explain-button" class="button">SHOW EVIDENCE →</button></div></div><div id="explain-output" aria-live="polite"></div>'
-  );
-}
-
-function explanationOutput(result, headKey, classification) {
-  if (!result) return "";
-  const head = classification.heads.find((item) => item.key === headKey);
-  const name = head?.name || displayName(headKey);
-  const hasWords = result.words.length > 0;
-  const hasImage = Boolean(result.heatmap);
-  const imageHead = headKey === "severity" || headKey === "disaster_type";
-  const wordNote = imageHead
-    ? "This decision uses the photo, so there are no word highlights."
-    : "This post has no text, so there are no word highlights.";
-  const questions = {
-    informative: "Is this useful disaster information?",
-    humanitarian: "What humanitarian need or impact does it describe?",
-    severity: "How much visible damage does the photo show?",
-    disaster_type: "Which disaster type does the photo suggest?",
-  };
-  const max = Math.max(0.001, ...result.words.map((word) => Math.abs(word.score)));
-  const words = result.words.map((word) => {
-    const strength = Math.min(0.46, 0.08 + 0.38 * Math.abs(word.score) / max).toFixed(3);
-    const color = word.score < 0 ? "236,111,146" : "67,104,255";
-    return '<span class="xai-word" style="background:rgba(' + color + ',' + strength +
-      ')" title="Signed attribution: ' + esc(Number(word.score).toFixed(3)) + '">' +
-      esc(word.text) + '</span>';
-  }).join(" ");
-  const header = '<div class="xai-result-head"><span>SELECTED DECISION / ' + esc(name) +
-    '</span><div class="xai-decision"><p>' + esc(questions[headKey] || "What did the model decide?") +
-    '</p><strong>' + esc(head?.label || "No label returned") +
-    '</strong></div><div class="xai-verdict"><b>' + pct(head?.probability) +
-    '</b><small>MODEL CONFIDENCE</small><p>This explains the model’s answer. It does not prove the post is true.</p></div></div>';
-  const wordPanel = '<div class="xai-words"><div class="xai-panel-label">WORDS THAT INFLUENCED THIS ANSWER</div>' +
-    '<div class="xai-word-flow">' + words + '</div><div class="xai-legend"><span><i></i> SUPPORTS THE ANSWER</span>' +
-    '<span><i></i> OPPOSES THE ANSWER</span></div></div>';
-  const original = classification.image ? '<figure><img src="' + esc(classification.image) +
-    '" alt="Original analyzed image"><figcaption>01 / ORIGINAL PHOTO</figcaption></figure>' : "";
-  const overlay = '<figure><img src="' + esc(result.heatmap) +
-    '" alt="Grad-CAM heatmap over the analyzed image"><figcaption>02 / HIGHLIGHTED VIEW</figcaption></figure>';
-  const visualPanel = '<div class="xai-visual"><div class="xai-panel-label">WHERE THE MODEL FOCUSED</div>' +
-    '<div class="xai-image-pair">' + original + overlay + '</div>' +
-    '<p>Warm colors mark regions with stronger model attribution for this answer.</p></div>';
-  const method = '<details class="xai-method"><summary>How this evidence was calculated</summary><p>' +
-    (hasWords ? 'Word colors are signed Integrated Gradients for the predicted class (' + esc(result.steps || "—") + ' steps). ' : '') +
-    (hasImage ? 'The image overlay is Grad-CAM from the model’s 14×14 visual patch grid, projected onto its center crop. ' : '') +
-    'The percentage is model confidence; check the calibration status above. These explanations do not establish factual accuracy.</p></details>';
-  if (hasWords && hasImage)
-    return '<section class="xai-result">' + header + '<div class="xai-both">' + wordPanel +
-      visualPanel + '</div>' + method + '</section>';
-  if (hasImage)
-    return '<section class="xai-result">' + header + '<p class="xai-scope">' + esc(wordNote) +
-      '</p>' + visualPanel + method + '</section>';
-  if (hasWords)
-    return '<section class="xai-result">' + header + wordPanel + method + '</section>';
-  return '<section class="xai-result">' + header + '<p class="xai-scope">No attribution is available for this decision.</p></section>';
-}
-
-function explanationComparison(explanations, selectedHead, classification) {
-  const revealed = classification.heads.filter((head) => explanations[head.key]?.heatmap);
-  if (revealed.length < 2) return "";
-  return '<section class="xai-comparison"><div class="xai-comparison-head"><div><span class="micro micro-orange">ONE PHOTO / DIFFERENT DECISIONS</span>' +
-    '<h3>One image, several questions.</h3></div><p>Shared highlights are expected because the heads use the same image encoder. Compare locations, not color intensity: each map is scaled separately.</p></div>' +
-    '<div class="xai-comparison-grid">' + revealed.map((head) =>
-      '<button type="button" class="xai-comparison-card' + (head.key === selectedHead ? ' active' : '') +
-      '" data-xai-head="' + esc(head.key) + '" aria-label="View ' + esc(head.name) + ' explanation">' +
-      '<span class="xai-comparison-meta"><span>' + esc(head.name) + '</span><b>' + pct(head.probability) + '</b></span>' +
-      '<strong>' + esc(head.label || "No label returned") + '</strong><img src="' +
-      esc(explanations[head.key].heatmap) + '" alt="Grad-CAM for ' + esc(head.name) + '">' +
-      '<small>OPEN THIS ANSWER ↗</small></button>').join("") + '</div></section>';
+  host.innerHTML = spotlightHtml(state.featuredCase);
+  host.querySelector("#analyze-featured")?.addEventListener("click", runFeaturedInClassify);
+  host.querySelector("#open-replay-btn")?.addEventListener("click", () => changePage("replay"));
 }
 
 function bindClassify() {
   const form = document.getElementById("classify-form");
-  const file = document.getElementById("post-image");
-  file.addEventListener("change", () => {
-    const drop = document.getElementById("upload-drop");
-    if (file.files[0]) {
+  const fileInput = document.getElementById("post-image");
+  const drop = document.getElementById("upload-drop");
+  const previewHost = document.getElementById("upload-preview-host");
+
+  fileInput.addEventListener("change", () => {
+    const f = fileInput.files[0];
+    if (f) {
       drop.classList.add("has-image");
-      drop.querySelector("strong").textContent = "Image staged for analysis.";
-      drop.querySelector("small").textContent = file.files[0].name;
+      drop.querySelector("strong").textContent = f.name;
+      drop.querySelector("small").textContent = Math.round(f.size / 1024) + " KB ready for analysis";
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.stagedImageDataUrl = String(reader.result);
+        previewHost.innerHTML = '<img class="upload-preview" src="' + esc(state.stagedImageDataUrl) + '" alt="Selected upload preview" />';
+      };
+      reader.readAsDataURL(f);
     } else {
       drop.classList.remove("has-image");
-      drop.querySelector("strong").textContent =
-        "Drop an image into the record.";
-      drop.querySelector("small").textContent =
-        "JPEG / PNG / WEBP · 10 MB MAXIMUM";
+      drop.querySelector("strong").textContent = "Add a photo (optional)";
+      drop.querySelector("small").textContent = "JPEG, PNG, or WebP up to 10 MB";
+      previewHost.innerHTML = "";
+      state.stagedImageDataUrl = null;
     }
   });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const selected = file.files[0];
+
+  async function submitClassify(textOverride, eventOverride, timeOverride, clearImage) {
+    if (textOverride != null) document.getElementById("post-text").value = textOverride;
+    if (eventOverride != null) document.getElementById("context-event").value = eventOverride;
+    if (timeOverride != null) document.getElementById("context-time").value = timeOverride;
+    if (clearImage) {
+      fileInput.value = "";
+      fileInput.dispatchEvent(new Event("change"));
+    }
+
+    const selected = fileInput.files[0];
     if (selected && selected.size > 10 * 1024 * 1024) {
-      notify("Image exceeds the 10 MB limit.");
+      notify("Image exceeds the 10 MB upload limit.");
       return;
     }
     let image = null;
@@ -576,9 +600,12 @@ function bindClassify() {
         reader.readAsDataURL(selected);
       });
     }
-    const button = form.querySelector("button[type=submit]");
-    button.disabled = true;
-    button.textContent = "READING THE EVIDENCE…";
+
+    const btn = document.getElementById("analyze-submit");
+    const output = document.getElementById("classify-output");
+    btn.disabled = true;
+    btn.textContent = "Analyzing…";
+    output.innerHTML = '<div class="loading-box" style="padding:32px"><span class="spinner"></span><p>Running local multimodal classifier…</p></div>';
     try {
       state.classify = await post("/api/classify", {
         text: document.getElementById("post-text").value,
@@ -589,272 +616,427 @@ function bindClassify() {
         presentation: presentation.checked,
       });
       state.explanations = {};
-      document.getElementById("classify-output").innerHTML = classifyOutput(
-        state.classify,
-      );
-      bindExplanation();
-      document
-        .getElementById("classify-output")
-        .scrollIntoView({ behavior: "smooth" });
-    } catch (error) {
-      notify(error.message);
+      state.selectedXaiHead = null;
+      output.innerHTML = classifyOutput(state.classify);
+      bindXaiPills();
+      output.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+      notify(err.message);
+      output.innerHTML = banner("bad", "Could not analyze post", err.message);
     } finally {
-      button.disabled = false;
-      button.innerHTML = "ANALYZE POST &nbsp; ↗";
+      btn.disabled = false;
+      btn.textContent = "Analyze Post";
     }
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitClassify(null, null, null, false);
   });
+
+  document.querySelectorAll("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = btn.dataset.preset;
+      if (kind === "recycled") {
+        runFeaturedInClassify();
+      } else if (kind === "damage") {
+        submitClassify(
+          "Severe flooding washed out the main bridge near San Juan after Hurricane Maria. Families on rooftops urgently need rescue boats and drinking water.",
+          "hurricane_maria",
+          "2017-09-22T14:30",
+          true,
+        );
+      } else if (kind === "irrelevant") {
+        submitClassify(
+          "Just finished making homemade pasta and watching the football match tonight, what a great weekend!",
+          "",
+          "2017-09-25T12:00",
+          true,
+        );
+      }
+    });
+  });
+
   if (state.classify) {
-    document.getElementById("classify-output").innerHTML = classifyOutput(
-      state.classify,
-    );
-    bindExplanation();
+    document.getElementById("classify-output").innerHTML = classifyOutput(state.classify);
+    bindXaiPills();
   }
 }
 
-function bindExplanation() {
-  const button = document.getElementById("explain-button");
-  if (!button) return;
-  const selector = document.getElementById("explain-head");
-  const output = document.getElementById("explain-output");
-  const render = () => {
-    const head = selector.value;
-    output.innerHTML = explanationComparison(state.explanations, head, state.classify) + (state.explanations[head]
-      ? explanationOutput(state.explanations[head], head, state.classify)
-      : "");
-    button.textContent = state.explanations[head] ? "EVIDENCE SHOWN ✓" : "SHOW EVIDENCE →";
-  };
-  selector.addEventListener("change", render);
-  output.addEventListener("click", (event) => {
-    const card = event.target.closest("[data-xai-head]");
-    if (!card) return;
-    selector.value = card.dataset.xaiHead;
-    render();
-  });
-  button.addEventListener("click", async () => {
-    const head = selector.value;
-    if (state.explanations[head]) {
-      render();
-      return;
-    }
-    button.disabled = true;
-    button.textContent = "READING MODEL EVIDENCE…";
-    try {
-      const token = state.classify.token;
-      const explanation = await post("/api/explain", {
-        token,
-        head,
-        presentation: presentation.checked,
-      });
-      if (state.classify?.token !== token) return;
-      state.explanations[head] = explanation;
-      render();
-    } catch (error) {
-      notify(error.message);
-    } finally {
-      button.disabled = false;
-      button.textContent = state.explanations[selector.value] ? "EVIDENCE SHOWN ✓" : "SHOW EVIDENCE →";
-    }
-  });
-  render();
+/* --------------------------------------------------------- Guided Demo */
+const DEMO_STEPS = [
+  { title: "Recycled Photo", sub: "Catch reused imagery" },
+  { title: "Live AI Check", sub: "4 decisions + abstention" },
+  { title: "Report Fact-Check", sub: "5 automatic gates" },
+  { title: "Honest Accuracy", sub: "3-seed official test" },
+];
+
+function briefingModelHtml(result) {
+  if (!result) {
+    return (
+      '<div class="card-subtle" style="text-align:center;padding:28px 18px">' +
+      "<strong>Ready to run locally on CPU</strong>" +
+      '<p style="margin:6px 0 0;font-size:0.86rem;color:var(--ink-muted)">Click <b>Run This Case Live</b> to run the pinned Hurricane Maria flood post through the 4-head classifier and photo-origin check.</p></div>'
+    );
+  }
+  const tiles = result.heads
+    .map((h) => {
+      const predicted = h.status === "predicted";
+      return (
+        '<div class="answer-card' + (predicted ? "" : " is-skipped") + '">' +
+        '<span class="answer-q">' + esc(h.name) + "</span>" +
+        '<div class="answer-val">' +
+        esc(predicted ? h.label || "Undecided" : h.status === "gated" ? "Skipped" : "Needs photo") +
+        "</div>" +
+        '<span style="font-size:0.76rem;color:var(--ink-muted)">' +
+        (predicted ? pct(h.probability) + " confidence" : "Not scored") +
+        "</span></div>"
+      );
+    })
+    .join("");
+  const origin = result.origin ? plainOriginStatus(result.origin.status) : null;
+  return (
+    (result.abstain
+      ? banner("warn", "Model Abstained — Sent to Human Review", plainReason(result.abstain_reason))
+      : banner("ok", "Automated Classification Returned", result.model)) +
+    '<div class="answers-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
+    tiles +
+    "</div>" +
+    (origin
+      ? '<div class="card-subtle">' +
+        badge(origin.text, origin.tone) +
+        '<p style="margin:6px 0 0;font-size:0.84rem;color:var(--ink-muted)">' +
+        esc(result.origin.event ? "Earlier match found in " + result.origin.event : "No earlier indexed match") +
+        "</p></div>"
+      : "")
+  );
 }
 
-function replayHtml(data) {
-  if (!data.available)
-    return (
-      '<div class="page"><div class="page-inner">' +
-      pageIndex("02", "EVENT REPLAY") +
-      notice(
-        "ARTIFACT STATUS",
-        "Event replay unavailable",
-        data.message,
-        data.command,
+function briefingHtml(caseData, sitrep) {
+  const step = state.briefingStep;
+  const hasCase = Boolean(caseData?.available);
+  const sentences = sitrep?.available ? sitrep.sentences : [];
+  const accepted = sentences.find((s) => s.accepted && s.id === "S3") || sentences.find((s) => s.accepted);
+  const rejected =
+    sentences.find((s) => !s.accepted && s.failed_gates?.some((g) => g.name === "number")) ||
+    sentences.find((s) => !s.accepted);
+  const metrics = state.bootstrap.headline_metrics || [];
+
+  const stepper =
+    '<div class="stepper" role="tablist" aria-label="Guided demo steps">' +
+    DEMO_STEPS.map(
+      (s, i) =>
+        '<button type="button" class="step-btn' +
+        (step === i ? " active" : "") +
+        '" data-briefing-step="' +
+        i +
+        '"><span class="step-num">' +
+        (i + 1) +
+        '</span><span class="step-label"><strong>' +
+        esc(s.title) +
+        "</strong><small>" +
+        esc(s.sub) +
+        "</small></span></button>",
+    ).join("") +
+    "</div>";
+
+  let stage = "";
+  if (step === 0) {
+    const photos = hasCase
+      ? '<div class="photo-pair">' +
+        '<figure><img src="' + esc(caseData.current_image) + '" alt="Hurricane Maria flood photo"><figcaption><b>Hurricane Maria</b><span>' + esc(caseData.current_date) + "</span></figcaption></figure>" +
+        '<figure><img src="' + esc(caseData.origin_image) + '" alt="Hurricane Irma flood photo"><figcaption><b>Hurricane Irma</b><span>' + esc(caseData.origin_date) + "</span></figcaption></figure>" +
+        "</div>"
+      : '<div class="photo-missing">Pinned flood photo pair unavailable on this machine.</div>';
+    stage =
+      '<div class="demo-stage"><div>' +
+      badge("Step 1 of 4 · Novelty #1", "primary") +
+      "<h2>One flood photo, two different disasters.</h2>" +
+      "<p>During crises, people frequently repost dramatic photos from earlier disasters. A normal classifier only reads the image and labels it as severe flood damage.</p>" +
+      "<p>SAKSHI compares every photo against a dated local archive using perceptual hashing + CLIP embeddings and event onset dates—catching that this Maria post reused a photo seen 7 days earlier in Hurricane Irma.</p>" +
+      '<div class="demo-callout"><strong>Key point for evaluators:</strong> Recycled photos are automatically blocked from supporting claims in situation reports.</div>' +
+      "</div><div>" +
+      photos +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">' +
+      badge("7 days between indexed appearances", "bad") +
+      '<span style="font-size:0.8rem;color:var(--ink-muted)">Faces blurred automatically</span>' +
+      "</div></div></div>";
+  } else if (step === 1) {
+    stage =
+      '<div class="demo-stage"><div>' +
+      badge("Step 2 of 4 · Live Inference", "primary") +
+      "<h2>Four decisions, plus honest uncertainty.</h2>" +
+      "<p>Run this exact Hurricane Maria post through our trained multimodal model (BERTweet + frozen CLIP ViT-B/16) live on this laptop.</p>" +
+      "<p>Instead of forcing a guess on borderline posts, calibrated abstention routes uncertain outputs to a human reviewer.</p>" +
+      '<div style="margin-top:14px"><button type="button" id="briefing-run" class="btn btn-primary"' +
+      (hasCase ? "" : " disabled") +
+      ">Run This Case Live</button></div>" +
+      '<p style="font-size:0.78rem;margin-top:8px">First run loads cached weights (~5–10 s on CPU).</p>' +
+      '</div><div id="briefing-model-output">' +
+      briefingModelHtml(state.briefingAnalysis) +
+      "</div></div>";
+  } else if (step === 2) {
+    stage =
+      '<div class="demo-stage"><div>' +
+      badge("Step 3 of 4 · Novelty #2", "primary") +
+      "<h2>Every generated report sentence must pass 5 checks.</h2>" +
+      "<p>When an LLM writes a disaster situation report, it can hallucinate numbers or exaggerate damage. SAKSHI runs every drafted sentence through 5 automatic gates: <strong>Citations, Photo Origin, Evidence Support (NLI), Label Match, and Number Check</strong>.</p>" +
+      '<div class="demo-callout"><strong>Transparency rule:</strong> Blocked sentences are kept visible in red so humans can audit both the LLM and the verifier.</div>' +
+      '<div style="margin-top:14px;display:flex;gap:12px;align-items:center">' +
+      '<strong style="font-size:1.8rem;font-family:var(--font-mono);color:var(--primary)">' +
+      (sitrep?.available ? pct(sitrep.rates.final) : "—") +
+      '</strong><span style="font-size:0.84rem;color:var(--ink-muted)">of original draft claims cleared automatic checks in this Maria window (not human-rated accuracy).</span></div>' +
+      '</div><div class="demo-claims">' +
+      '<div class="demo-claim-box ok">' +
+      badge("Approved Claim · " + (accepted?.id || "—"), "ok") +
+      "<p>" + esc(accepted?.text || "No accepted claim in this window.") + "</p>" +
+      "<small>Supported by cited post: " + esc((accepted?.citations || []).join(", ") || "None") + "</small></div>" +
+      '<div class="demo-claim-box bad">' +
+      badge("Blocked Claim · " + (rejected?.id || "—"), "bad") +
+      "<p>" + esc(rejected?.text || "No blocked claim in this window.") + "</p>" +
+      "<small>Reason stopped: " +
+      esc(
+        rejected?.failed_gates?.some((g) => g.name === "number")
+          ? "Number accuracy check failed — the cited posts do not mention that number."
+          : "Automatic evidence check did not support this claim.",
       ) +
-      "</div></div>"
+      "</small></div></div></div>";
+  } else {
+    const bars = metrics
+      .map((m) => {
+        const val = Number(m.value);
+        const w = Math.max(0, Math.min(100, val * 100)).toFixed(1);
+        return (
+          '<div class="score-row' + (val < 0.5 ? " weak" : "") + '">' +
+          '<div class="score-row-top"><span>' + esc(m.label) + "</span><strong>" + esc(val.toFixed(3)) + "</strong></div>" +
+          '<div class="score-track"><i style="width:' + w + '%"></i></div></div>'
+        );
+      })
+      .join("");
+    stage =
+      '<div class="demo-stage"><div>' +
+      badge("Step 4 of 4 · Evaluation", "primary") +
+      "<h2>Strong on triage, honest about what is still hard.</h2>" +
+      "<p>These are official held-out test Macro-F1 scores averaged across <strong>3 independent seeds</strong> trained on Kaggle Tesla T4 GPUs with a leakage-free unified split.</p>" +
+      "<p>Informativeness, Disaster Type, and Humanitarian triage are strong; <strong>Damage Severity (DMD)</strong> is the weakest head and should not drive unattended decisions.</p>" +
+      '<div style="margin-top:14px"><button type="button" id="demo-open-results" class="btn btn-primary">Open Full Accuracy Reports</button></div>' +
+      '</div><div class="card-subtle"><div class="score-bars">' +
+      bars +
+      '</div><p style="margin:12px 0 0;font-size:0.78rem;color:var(--ink-muted)">Scale: 0.0 to 1.0 Macro-F1 (higher is better; unweighted across classes).</p></div></div>';
+  }
+
+  return (
+    '<div class="page-head"><div><h1>Guided Evaluator Demo</h1>' +
+    "<p>A 4-step walkthrough of what SAKSHI does, why it is different from a plain classifier, and how it performed on official test sets. Use ← / → arrow keys or click a step.</p>" +
+    "</div></div>" +
+    stepper +
+    '<div class="card">' +
+    stage +
+    '<div class="demo-footer">' +
+    '<button type="button" class="btn" id="demo-prev"' + (step === 0 ? " disabled" : "") + ">← Previous</button>" +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button type="button" class="btn btn-sm" data-goto="classify">Try a Post</button>' +
+    '<button type="button" class="btn btn-sm" data-goto="sitrep">Verified Reports</button>' +
+    '<button type="button" class="btn btn-sm" data-goto="results">Model Accuracy</button>' +
+    "</div>" +
+    '<button type="button" class="btn btn-primary" id="demo-next">' +
+    (step === 3 ? "Start Trying Posts →" : "Next Step →") +
+    "</button></div></div>"
+  );
+}
+
+async function runBriefingCase() {
+  const btn = document.getElementById("briefing-run");
+  if (!btn) return;
+  btn.disabled = true;
+  btn.textContent = "Running local model…";
+  try {
+    state.briefingAnalysis = await post("/api/featured-analysis", {
+      presentation: presentation.checked,
+    });
+    state.classify = state.briefingAnalysis;
+    state.explanations = {};
+    const out = document.getElementById("briefing-model-output");
+    if (out) out.innerHTML = briefingModelHtml(state.briefingAnalysis);
+  } catch (err) {
+    notify(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Run This Case Live";
+  }
+}
+
+async function renderBriefing() {
+  const version = ++requestVersion;
+  loading("Loading guided demo…");
+  try {
+    const [caseData, sitrep] = await Promise.all([
+      state.featuredCase || api("/api/featured-case"),
+      state.briefingSitrep || api("/api/sitrep?" + params({ event: "hurricane_maria", window: 2 })),
+    ]);
+    if (version !== requestVersion) return;
+    state.featuredCase = caseData;
+    state.briefingSitrep = sitrep;
+
+    const paint = () => {
+      view.innerHTML = briefingHtml(caseData, sitrep);
+      document.querySelectorAll("[data-briefing-step]").forEach((b) =>
+        b.addEventListener("click", () => {
+          state.briefingStep = Number(b.dataset.briefingStep);
+          paint();
+        }),
+      );
+      document.getElementById("demo-prev")?.addEventListener("click", () => {
+        if (state.briefingStep > 0) {
+          state.briefingStep -= 1;
+          paint();
+        }
+      });
+      document.getElementById("demo-next")?.addEventListener("click", () => {
+        if (state.briefingStep < 3) {
+          state.briefingStep += 1;
+          paint();
+        } else {
+          changePage("classify");
+        }
+      });
+      document.getElementById("briefing-run")?.addEventListener("click", runBriefingCase);
+      document.getElementById("demo-open-results")?.addEventListener("click", () => changePage("results"));
+      document.querySelectorAll("[data-goto]").forEach((b) =>
+        b.addEventListener("click", () => changePage(b.dataset.goto)),
+      );
+    };
+    paint();
+  } catch (err) {
+    view.innerHTML = banner("bad", "Could not load guided demo", err.message);
+  }
+}
+
+/* --------------------------------------------------------- 02 Event Timeline */
+function replayHtml(data) {
+  if (!data.available) {
+    return (
+      '<div class="page-head"><div><h1>Event Timeline</h1></div></div>' +
+      banner("warn", "Event timeline unavailable", data.message, data.command)
     );
+  }
   const maximum = Math.max(1, ...data.timeline.map((w) => w.count));
   const bars = data.timeline
     .map(
       (w, i) =>
-        '<button class="' +
+        '<button type="button" class="' +
         (i === data.window ? "active" : w.recycled ? "recycled" : "") +
         '" data-window="' +
         i +
         '" title="' +
         esc(w.date) +
-        " / " +
+        " · " +
         fmt(w.count) +
         ' posts" style="height:' +
-        Math.max(3, Math.round((w.count / maximum) * 100)) +
-        '%" aria-label="Window ' +
+        Math.max(5, Math.round((w.count / maximum) * 100)) +
+        '%" aria-label="Time window ' +
         (i + 1) +
         '"></button>',
     )
     .join("");
+
   const feed = data.feed
-    .map(
-      (card, i) =>
-        '<article class="feed-card ' +
-        (card.recycled ? "recycled" : "") +
-        '" style="animation-delay:' +
-        i * 35 +
-        'ms"><div class="photo">' +
-        (card.image
-          ? '<img src="' + card.image + '" alt="Post image">'
-          : emptyImage()) +
-        '</div><div class="copy"><div class="meta">' +
-        esc(card.time) +
-        " UTC / OBSERVED POST</div><p>" +
-        esc(card.text) +
-        '</p><div class="badges">' +
-        pill(card.category, "muted") +
-        (card.severity
-          ? pill(
-              card.severity,
-              card.severity === "Severe damage" ? "orange" : "muted",
-            )
-          : "") +
-        pill(card.status, card.recycled ? "red" : "dark") +
+    .map((card) => {
+      const originInfo = plainOriginStatus(card.status);
+      return (
+        '<article class="feed-card' + (card.recycled ? " recycled" : "") + '">' +
+        '<div class="feed-photo">' +
+        (card.image ? '<img src="' + card.image + '" alt="Disaster post photo" />' : '<div class="photo-missing">No photo</div>') +
         "</div>" +
+        '<div class="feed-copy"><div class="meta">' + esc(card.time) + " UTC</div>" +
+        "<p>" + esc(card.text) + "</p>" +
+        '<div class="badges">' +
+        badge(card.category, "neutral") +
+        (card.severity ? badge(card.severity, card.severity === "Severe damage" ? "warn" : "neutral") : "") +
+        badge(originInfo.text, card.recycled ? "bad" : originInfo.tone) +
+        "</div></div>" +
         (card.recycled
-          ? '<div class="origin">REUSED IMAGE / EARLIEST INDEXED IN ' +
-            esc(card.origin_event || "UNKNOWN EVENT") +
-            " · " +
-            esc(card.origin_date || "DATE UNKNOWN") +
+          ? '<div class="origin-compare">' +
+            (card.origin_image ? '<img src="' + card.origin_image + '" alt="Earlier disaster photo" />' : "") +
+            "<strong>Earlier match:</strong><br>" +
+            esc(card.origin_event || "Unknown event") +
+            "<br>" +
+            esc(card.origin_date || "Date unknown") +
             "</div>"
           : "") +
-        "</div>" +
-        (card.recycled
-          ? '<div class="origin-image">' +
-            (card.origin_image
-              ? '<img src="' +
-                card.origin_image +
-                '" alt="Earlier indexed image">'
-              : emptyImage()) +
-            "</div>"
-          : "") +
-        "</article>",
-    )
+        "</article>"
+      );
+    })
     .join("");
+
   return (
-    '<div class="page"><div class="replay-stage"><div class="stage-inner">' +
-    pageIndex("02", "EVENT REPLAY") +
-    '<div class="replay-title-row"><h1 class="replay-title">' +
-    esc(data.event.split(" ")[0]) +
-    "<span>.</span><br>" +
-    esc(data.event.split(" ").slice(1).join(" ")) +
-    '</h1><div class="replay-subtitle">OBSERVE HOW A CRISIS UNFOLDS. FOLLOW THE SIGNAL; SEPARATE NEW EVIDENCE FROM RECYCLED IMAGERY.</div></div><div class="replay-overline"><span>EVENT CHRONOLOGY / ' +
-    esc(data.model) +
-    "</span><span>" +
-    esc(data.window_count) +
-    ' WINDOWS <span class="slash">/</span> ' +
-    (data.evidence_ready ? "EVIDENCE READY" : data.preview_kind === "dataset" ? "DATASET PREVIEW" : "BASELINE PREVIEW") +
-    '</span></div><div class="stage-controls"><div><label class="field-label" for="replay-event">SELECT EVENT</label><select id="replay-event">' +
-    (state.bootstrap.events || [])
-      .map(
-        (e) =>
-          '<option value="' +
-          esc(e.id) +
-          '" ' +
-          (e.id === state.event ? "selected" : "") +
-          ">" +
-          esc(e.name) +
-          "</option>",
-      )
-      .join("") +
-    '</select></div><div><label class="field-label" for="replay-window">WINDOW ' +
-    String(data.window + 1).padStart(2, "0") +
-    " / " +
-    String(data.window_count).padStart(2, "0") +
-    '</label><input id="replay-window" type="range" min="0" max="' +
-    (data.window_count - 1) +
-    '" value="' +
-    data.window +
-    '"></div><div><span class="field-label">CURRENT WINDOW</span><div class="micro" style="margin-top:13px">' +
-    esc(data.start) +
-    '</div></div></div><div class="transport"><button class="button orange small" id="play-button">' +
-    (state.playing ? "Ⅱ PAUSE" : "▶ PLAY") +
-    '</button><div class="speed"><button data-speed="1" class="' +
-    (state.speed === 1 ? "active" : "") +
-    '">1×</button><button data-speed="2" class="' +
-    (state.speed === 2 ? "active" : "") +
-    '">2×</button><button data-speed="3" class="' +
-    (state.speed === 3 ? "active" : "") +
-    '">3×</button></div><span class="micro" style="color:#b7d4ff">' +
-    esc(data.start) +
-    " → " +
-    esc(data.end) +
-    '</span></div><div class="stage-timeline">' +
-    bars +
-    '</div><div class="stage-dates"><span>' +
-    esc(data.timeline[0].date) +
-    "</span><span>" +
-    esc(data.timeline[data.timeline.length - 1].date) +
-    '</span></div><p class="stage-status">' +
-    (data.preview_kind === "local_demo"
-      ? "Local classifier demo with real provenance checks and validated packets. Not LOEO evaluation; calibration and human audit pending."
-      : data.preview_kind === "dataset"
-      ? "Dataset chronology only. Classification and image provenance have not been assessed. Flagged and severe-damage filters require processed results."
-      : data.evidence_ready
-      ? "These event windows have matching evidence packets."
-      : "CLIP zero-shot baseline preview. Provenance decisions are real; these windows are not final classifier or sitrep evidence.") +
-    '</p></div></div><div class="page-inner"><div class="replay-metrics"><div class="replay-metric"><small>POSTS OBSERVED</small><strong>' +
-    fmt(data.counts.posts) +
-    '</strong></div><div class="replay-metric"><small>INFORMATIVE</small><strong>' +
-    (data.counts.informative == null ? "Not assessed" : fmt(data.counts.informative)) +
-    '</strong></div><div class="replay-metric"><small>RECYCLED IMAGES</small><strong>' +
-    (data.counts.recycled == null ? "Not assessed" : fmt(data.counts.recycled)) +
-    '</strong></div><div class="replay-metric"><small>AWAITING REVIEW</small><strong>' +
-    (data.counts.review == null ? "Not assessed" : fmt(data.counts.review)) +
-    "</strong></div></div>" +
-    title(
-      "The evidence stream",
-      fmt(data.feed_count) + " POSTS IN THIS WINDOW",
-    ) +
-    '<div class="feed-toolbar"><div class="micro micro-mute">SHOWING ' +
-    Math.min(8, data.feed_count) +
-    " RECORDS / WINDOW " +
-    (data.window + 1) +
-    '</div><div class="segmented"><button data-lens="all" class="' +
-    (state.lens === "all" ? "active" : "") +
-    '">ALL POSTS</button><button data-lens="flagged" class="' +
-    (state.lens === "flagged" ? "active" : "") +
-    '">FLAGGED IMAGERY</button><button data-lens="severe" class="' +
-    (state.lens === "severe" ? "active" : "") +
-    '">SEVERE DAMAGE</button></div></div><div class="feed-list">' +
-    (feed ||
-      notice(
-        "NO RECORDS",
-        "No posts in this lens",
-        "Move to another window or choose another feed lens.",
-        "",
-      )) +
-    "</div></div></div>"
+    '<div class="page-head"><div><h1>Event Timeline</h1>' +
+    "<p>Watch how a disaster unfolds across time windows. Red bars mark windows where SAKSHI caught recycled photos from earlier events.</p>" +
+    "</div></div>" +
+    '<div class="card">' +
+    '<div class="timeline-controls">' +
+    '<div class="field" style="margin:0"><label for="replay-event">Disaster event</label><select id="replay-event">' +
+    eventOptions(state.event) +
+    "</select></div>" +
+    '<div class="field" style="margin:0"><label for="replay-window">Time window ' +
+    (data.window + 1) + " of " + data.window_count + " (" + esc(data.start) + " → " + esc(data.end) + ")" +
+    '</label><input id="replay-window" type="range" min="0" max="' + (data.window_count - 1) + '" value="' + data.window + '" /></div>' +
+    '<div class="transport-row">' +
+    '<button type="button" class="btn btn-primary btn-sm" id="play-button">' + (state.playing ? "Pause" : "Play") + "</button>" +
+    '<div class="segmented">' +
+    [1, 2, 3].map((s) => '<button type="button" data-speed="' + s + '" class="' + (state.speed === s ? "active" : "") + '">' + s + "×</button>").join("") +
+    "</div></div></div>" +
+    '<div class="timeline-bars">' + bars + "</div>" +
+    '<div class="timeline-dates"><span>' + esc(data.timeline[0].date) + "</span><span>Blue = normal window · Red = recycled photo caught</span><span>" + esc(data.timeline[data.timeline.length - 1].date) + "</span></div>" +
+    "</div>" +
+    '<div class="kpi-grid">' +
+    '<div class="kpi-card"><small>Posts in Window</small><strong>' + fmt(data.counts.posts) + "</strong></div>" +
+    '<div class="kpi-card is-ok"><small>Useful Info</small><strong>' + (data.counts.informative == null ? "—" : fmt(data.counts.informative)) + "</strong></div>" +
+    '<div class="kpi-card is-bad"><small>Recycled Photos</small><strong>' + (data.counts.recycled == null ? "—" : fmt(data.counts.recycled)) + "</strong></div>" +
+    '<div class="kpi-card is-warn"><small>Sent to Review</small><strong>' + (data.counts.review == null ? "—" : fmt(data.counts.review)) + "</strong></div>" +
+    "</div>" +
+    '<div class="feed-toolbar"><h2 style="margin:0;font-size:1.05rem">Posts in this window (' + fmt(data.feed_count) + ")</h2>" +
+    '<div class="segmented">' +
+    '<button type="button" data-lens="all" class="' + (state.lens === "all" ? "active" : "") + '">All Posts</button>' +
+    '<button type="button" data-lens="flagged" class="' + (state.lens === "flagged" ? "active" : "") + '">Recycled / Flagged</button>' +
+    '<button type="button" data-lens="severe" class="' + (state.lens === "severe" ? "active" : "") + '">Severe Damage</button>' +
+    "</div></div>" +
+    '<div class="feed-list">' +
+    (feed || banner("neutral", "No posts match this filter", "Try another time window or switch back to All Posts.")) +
+    "</div>"
   );
+}
+
+function startPlayback() {
+  clearInterval(state.timer);
+  if (state.playing) {
+    state.timer = setInterval(() => {
+      const chosen = state.bootstrap.events.find((e) => e.id === state.event);
+      state.window = (state.window + 1) % (chosen?.windows || 1);
+      renderReplay();
+    }, 1100 / state.speed);
+  }
 }
 
 async function renderReplay() {
   const version = ++requestVersion;
   const y = window.scrollY;
-  loading("Reconstructing the event");
+  loading("Loading event timeline…");
   try {
-    const data = await api(
-      "/api/replay?" +
-        params({ event: state.event, window: state.window, lens: state.lens }),
-    );
+    const data = await api("/api/replay?" + params({ event: state.event, window: state.window, lens: state.lens }));
     if (version !== requestVersion) return;
     view.innerHTML = replayHtml(data);
     if (y > 200) window.scrollTo(0, y);
+
     document.getElementById("replay-event")?.addEventListener("change", (e) => {
       state.event = e.target.value;
       state.window = 0;
       renderReplay();
     });
-    document
-      .getElementById("replay-window")
-      ?.addEventListener("change", (e) => {
-        state.window = Number(e.target.value);
-        renderReplay();
-      });
+    document.getElementById("replay-window")?.addEventListener("change", (e) => {
+      state.window = Number(e.target.value);
+      renderReplay();
+    });
     document.querySelectorAll("[data-window]").forEach((b) =>
       b.addEventListener("click", () => {
         state.window = Number(b.dataset.window);
@@ -877,282 +1059,195 @@ async function renderReplay() {
     document.getElementById("play-button")?.addEventListener("click", () => {
       state.playing = !state.playing;
       startPlayback();
-      document.getElementById("play-button").textContent = state.playing
-        ? "Ⅱ PAUSE"
-        : "▶ PLAY";
+      const pb = document.getElementById("play-button");
+      if (pb) pb.textContent = state.playing ? "Pause" : "Play";
     });
-  } catch (error) {
-    view.innerHTML = notice(
-      "REPLAY ERROR",
-      "Could not open this event",
-      error.message,
-      "",
-    );
+  } catch (err) {
+    view.innerHTML = banner("bad", "Could not load event timeline", err.message);
   }
 }
-function startPlayback() {
-  clearInterval(state.timer);
-  if (state.playing)
-    state.timer = setInterval(() => {
-      const chosen = state.bootstrap.events.find((e) => e.id === state.event);
-      state.window = (state.window + 1) % (chosen?.windows || 1);
-      renderReplay();
-    }, 1100 / state.speed);
+
+/* --------------------------------------------------------- 03 Verified Reports */
+function claimHtml(s) {
+  return (
+    '<article class="claim-card' + (s.accepted ? "" : " rejected") + '">' +
+    '<div class="claim-head"><span class="claim-id">' + esc(s.id) + "</span>" +
+    badge(s.accepted ? "Approved" : "Blocked", s.accepted ? "ok" : "bad") +
+    "</div><p>" + esc(s.text) + "</p>" +
+    (s.accepted
+      ? (s.citations || [])
+          .map((pid) => '<button type="button" class="cite-btn" data-citation="' + esc(pid) + '">Inspect ' + esc(pid) + "</button>")
+          .join("")
+      : '<div class="badges">' +
+        (s.failed_gates || [])
+          .map((g) => badge(plainGateLabel(g.name) + ": " + g.detail, "bad"))
+          .join("") +
+        "</div>") +
+    '<div class="citation-host"></div></article>'
+  );
 }
 
 function sitrepHtml(data) {
-  const events = state.bootstrap.events || [];
-  const selector =
-    '<div class="field sitrep-event-field"><label for="sitrep-event">EVENT ARCHIVE</label><select id="sitrep-event">' +
-    events
-      .map(
-        (e) =>
-          '<option value="' +
-          esc(e.id) +
-          '" ' +
-          (e.id === state.event ? "selected" : "") +
-          ">" +
-          esc(e.name) +
-          "</option>",
-      )
-      .join("") +
-    "</select></div>";
   const accepted = data.available ? data.sentences.filter((s) => s.accepted) : [];
   const rejected = data.available ? data.sentences.filter((s) => !s.accepted) : [];
   const originalCount = data.available ? data.sentences.filter((s) => Number(s.round) === 0).length : 0;
-  const failedRewrites = rejected.filter((s) => Number(s.round) > 0).length;
+
+  const controls =
+    '<div class="card">' +
+    '<div class="context-grid">' +
+    '<div class="field" style="margin:0"><label for="sitrep-event">Disaster event</label><select id="sitrep-event">' +
+    eventOptions(state.event) +
+    "</select></div>" +
+    (data.available
+      ? '<div class="field" style="margin:0"><label for="sitrep-window">Report window ' +
+        (data.window + 1) + " of " + data.window_count + " (" + esc(data.date) + ")" +
+        '</label><input id="sitrep-window" type="range" min="0" max="' + (data.window_count - 1) + '" value="' + data.window + '" /></div>'
+      : "<div></div>") +
+    "</div>" +
+    '<div class="checks-strip">' +
+    badge("1. Citation Check", "neutral") +
+    badge("2. No Recycled Photos", "neutral") +
+    badge("3. Evidence Support (NLI)", "neutral") +
+    badge("4. Label Match", "neutral") +
+    badge("5. Number Check", "neutral") +
+    "</div>" +
+    (data.available
+      ? '<p style="margin:10px 0 0;font-size:0.8rem;color:var(--ink-muted)">' + esc(data.verification_note) + "</p>"
+      : "") +
+    "</div>";
+
   const verdict = data.available
-    ? '<aside class="verifier-panel"><div class="verifier-top">AUTOMATIC EVIDENCE CHECK</div><div class="verifier-number"><strong>' +
-      pct(data.rates.final) +
-      '</strong><span>OF ORIGINAL CLAIMS<br>CLEARED AFTER CHECKS</span></div><p class="verifier-explainer">Checked against cited posts. This is not a human truth score.</p><div class="verifier-ledger"><div><b>' +
-      originalCount +
-      '</b><small>ORIGINAL CLAIMS</small></div><div><b>' +
-      accepted.length +
-      '</b><small>CLAIMS CLEARED</small></div><div><b>' +
-      failedRewrites +
-      '</b><small>FAILED REWRITES</small></div></div><button type="button" id="jump-rejected" class="verifier-jump">INSPECT REJECTED CLAIMS <span>↓</span></button></aside>'
-    : "";
-  const system = (data.system_lines || [])
-    .map(
-      (line, i) =>
-        '<div class="system-line"><b>' +
-        String(i + 1).padStart(2, "0") +
-        "</b><div>" +
-        esc(line) +
-        "</div></div>",
-    )
-    .join("");
-  let body;
+    ? '<aside class="verdict-box"><small>AUTOMATIC EVIDENCE CHECK (NOT HUMAN-RATED)</small>' +
+      '<div class="verdict-big">' + pct(data.rates.final) + "</div>" +
+      '<div class="verdict-mini"><div><b>' + originalCount + "</b><span>Drafted</span></div>" +
+      "<div><b>" + accepted.length + "</b><span>Approved</span></div>" +
+      "<div><b>" + rejected.length + "</b><span>Blocked</span></div></div></aside>"
+    : '<aside class="verdict-box"><small>REPORT STATUS</small><div class="verdict-big">—</div><small>Not generated for this event yet.</small></aside>';
+
+  const observations =
+    data.system_lines && data.system_lines.length
+      ? '<div class="card"><h2 style="margin:0;font-size:0.98rem">Code-Computed Counts (never generated by LLM)</h2><ul class="obs-list">' +
+        data.system_lines.map((l) => "<li>" + esc(l) + "</li>").join("") +
+        "</ul></div>"
+      : "";
+
+  let body = "";
   if (!data.available) {
-    body =
-      '<div class="document-empty"><span class="micro micro-orange">ARTIFACT / PENDING</span><strong>Situation report<br>not generated yet.</strong><p>' + esc(data.message) + '</p><p>Verified reports require model predictions, provenance checks, evidence packets and local generation. Dataset replay alone does not create reports.</p><code>' +
-      esc(data.command) +
-      "</code></div>" +
-      title("Computed observations", "BASELINE / NO GENERATED CLAIMS") +
-      (system || "<p>No system observations are available.</p>");
+    body = banner("warn", "Verified report not generated for this event", data.message, data.command) + observations;
   } else {
     body =
-      title("System observations", data.date) +
-      system +
-      (data.generation_failures ? notice("GENERATION FAILURE", "Some generation calls failed", (data.generation_errors || []).join("; "), "") : "") +
-      title(
-        "Claims that cleared the gates",
-        "OPEN A CITATION TO INSPECT THE POST",
-      ) +
+      observations +
+      (data.generation_failures
+        ? banner("warn", "Some generation calls failed", (data.generation_errors || []).join("; "))
+        : "") +
+      '<div class="claims-columns">' +
+      '<div><div class="section-bar" style="margin-top:0"><h2>Approved Claims (' + accepted.length + ')</h2><span>Click a badge to view the source post</span></div>' +
       (accepted.length
-        ? accepted.map((s) => claimHtml(s, data.citations)).join("")
-        : notice(
-            "VERIFICATION",
-            "No claim cleared verification",
-            "System observations remain available; no unsupported sentence is promoted.",
-            "",
-          )) +
-      '<div id="rejected-claims">' +
-      title("Stopped by verification", "REJECTED CLAIMS REMAIN VISIBLE") +
+        ? accepted.map((s) => claimHtml(s)).join("")
+        : banner("neutral", "No claims approved", "No generated sentence cleared all 5 checks in this window.")) +
+      "</div>" +
+      '<div><div class="section-bar" style="margin-top:0"><h2>Blocked Claims (' + rejected.length + ')</h2><span>Kept visible for auditability</span></div>' +
       (rejected.length
-        ? rejected.map((s) => claimHtml(s, data.citations)).join("")
-        : "<p>No rejected sentences in this window.</p>") +
-      "</div>";
+        ? rejected.map((s) => claimHtml(s)).join("")
+        : banner("ok", "No blocked claims", "All drafted claims passed verification in this window.")) +
+      "</div></div>";
   }
+
   return (
-    '<div class="page"><div class="page-inner">' +
-    pageIndex("03", "SITUATION REPORT") +
-    '<div class="document-page"><div class="document-rail"><span class="micro micro-orange">EVIDENCE<br>WITH RECEIPTS</span><span class="vertical-label">VERIFIED GENERATION / 03</span><span class="micro">SAKSHI<br>RESEARCH</span></div><div class="document-body"><div class="document-header"><span>FIELD DOCUMENT / 03</span><span>' +
-    (data.available ? "AUTOMATED EVIDENCE CHECK" : "AWAITING EVIDENCE") +
-    '</span></div><div class="document-intro"><div><h1>Claims,<br><em>with receipts.</em></h1><p class="lede">Each sentence needs an evidence trail. Rejected claims stay in view so the verifier can be questioned too.</p></div>' +
-    verdict +
-    '</div><div class="sitrep-controls">' +
-    selector +
-    (data.available
-      ? '<div class="field sitrep-window-field"><label for="sitrep-window">WINDOW ' +
-        (data.window + 1) +
-        " / " +
-        data.window_count +
-        '</label><input id="sitrep-window" type="range" min="0" max="' +
-        (data.window_count - 1) +
-        '" value="' +
-        data.window +
-        '"></div></div><div class="sitrep-model micro micro-mute">' +
-        esc(data.model_display) +
-        '</div><div class="sitrep-note">' +
-        esc(data.verification_note) +
-        "</div>"
-      : "</div>") +
-    body +
-    "</div></div></div></div>"
+    '<div class="page-head"><div><h1>Verified Situation Reports</h1>' +
+    "<p>Every sentence drafted by Qwen2.5-7B must pass 5 automatic verification checks against cited posts. Blocked sentences remain visible so evaluators can inspect what was caught.</p>" +
+    "</div></div>" +
+    '<div class="sitrep-top">' + controls + verdict + "</div>" +
+    body
   );
 }
-function claimHtml(s, citations) {
-  return (
-    '<article class="claim ' +
-    (s.accepted ? "" : "rejected") +
-    '"><div class="claim-id">' +
-    esc(s.id) +
-    "</div><div><p>" +
-    esc(s.text) +
-    "</p>" +
-    (s.accepted
-      ? (s.citations || [])
-          .map(
-            (pid) =>
-              '<button class="citation" data-citation="' +
-              esc(pid) +
-              '">' +
-              esc(pid) +
-              " ↗</button>",
-          )
-          .join("")
-      : (s.failed_gates || [])
-          .map(
-            (g) =>
-              '<span class="gate">' +
-              esc(g.name.toUpperCase()) +
-              " GATE / " +
-              esc(g.detail) +
-              "</span>",
-          )
-          .join("")) +
-    '<div class="citation-host"></div></div></article>'
-  );
-}
+
 async function renderSitrep() {
   const version = ++requestVersion;
-  loading("Opening the evidence sheet");
+  loading("Loading verified report…");
   try {
-    const data = await api(
-      "/api/sitrep?" + params({ event: state.event, window: state.sitrepWindow }),
-    );
+    const data = await api("/api/sitrep?" + params({ event: state.event, window: state.sitrepWindow }));
     if (version !== requestVersion) return;
     view.innerHTML = sitrepHtml(data);
+
     document.getElementById("sitrep-event")?.addEventListener("change", (e) => {
       state.event = e.target.value;
       state.sitrepWindow = e.target.value === "hurricane_maria" ? 2 : 0;
       renderSitrep();
     });
-    document
-      .getElementById("sitrep-window")
-      ?.addEventListener("change", (e) => {
-        state.sitrepWindow = Number(e.target.value);
-        renderSitrep();
-      });
-    document.getElementById("jump-rejected")?.addEventListener("click", () =>
-      document.getElementById("rejected-claims")?.scrollIntoView({ behavior: "smooth" }),
-    );
+    document.getElementById("sitrep-window")?.addEventListener("change", (e) => {
+      state.sitrepWindow = Number(e.target.value);
+      renderSitrep();
+    });
     document.querySelectorAll("[data-citation]").forEach((b) =>
       b.addEventListener("click", () => {
         const row = data.citations[b.dataset.citation];
-        const host = b.closest(".claim").querySelector(".citation-host");
-        host.innerHTML = host.innerHTML
-          ? ""
-          : '<div class="citation-detail">' +
-            (row?.image
-              ? '<img src="' + row.image + '" alt="Cited post image">'
-              : "") +
-            "<p>" +
-            esc(row?.text || "Cited post unavailable") +
-            "</p></div>";
+        const host = b.closest(".claim-card").querySelector(".citation-host");
+        if (host.dataset.open === b.dataset.citation) {
+          host.innerHTML = "";
+          host.dataset.open = "";
+          return;
+        }
+        host.dataset.open = b.dataset.citation;
+        host.innerHTML =
+          '<div class="citation-detail">' +
+          (row?.image ? '<img src="' + row.image + '" alt="Cited source post photo" />' : "") +
+          "<div><strong>Source Post " + esc(b.dataset.citation) + "</strong><p style='margin:4px 0 0'>" +
+          esc(row?.text || "Source post unavailable") +
+          "</p></div></div>";
       }),
     );
-  } catch (error) {
-    view.innerHTML = notice(
-      "REPORT ERROR",
-      "Could not read this report",
-      error.message,
-      "",
-    );
+  } catch (err) {
+    view.innerHTML = banner("bad", "Could not load verified report", err.message);
   }
 }
 
+/* --------------------------------------------------------- 04 Human Review */
 function reviewHtml(data) {
   const cards = data.items
     .map(
-      (item, i) =>
-        '<article class="review-card"><div class="number">' +
-        String(i + 1).padStart(2, "0") +
-        "</div><div>" +
-        (item.image
-          ? '<img src="' + item.image + '" alt="Review post image">'
-          : '<div class="photo-missing">NO IMAGE</div>') +
-        '</div><div class="review-copy"><small>' +
-        esc(item.event) +
-        " / " +
-        esc(item.kind) +
-        "</small><p>" +
-        esc(item.text) +
-        "</p><small>REASON / " +
-        esc(reviewReason(item.reason)) +
-        '</small></div><div class="review-actions">' +
+      (item) =>
+        '<article class="review-card">' +
+        (item.image ? '<img src="' + item.image + '" alt="Flagged post photo" />' : '<div class="photo-missing">No photo</div>') +
+        '<div class="review-copy">' +
+        '<div class="badges">' + badge(item.event, "neutral") + badge(plainReason(item.reason), "warn") + "</div>" +
+        "<p>" + esc(item.text) + "</p>" +
+        "</div>" +
+        '<div class="review-actions">' +
         (item.decision
-          ? pill(item.decision, "dark")
-          : '<button class="button small" data-token="' +
-            esc(item.token) +
-            '" data-decision="confirm">CONFIRM</button><button class="button ghost small" data-token="' +
-            esc(item.token) +
-            '" data-decision="dismiss">DISMISS</button>') +
+          ? badge("Saved: " + displayName(item.decision), "ok")
+          : '<button type="button" class="btn btn-ok btn-sm" data-token="' + esc(item.token) + '" data-decision="confirm">Approve</button>' +
+            '<button type="button" class="btn btn-sm" data-token="' + esc(item.token) + '" data-decision="dismiss">Dismiss</button>') +
         "</div></article>",
     )
     .join("");
+
   return (
-    '<div class="page"><div class="page-inner">' +
-    pageIndex("04", "HUMAN REVIEW") +
-    '<div class="review-head"><div class="title"><span class="micro">THE HUMAN CHECKPOINT / 04</span><h1>Keep a human<br>in the loop.</h1><p>When confidence drops or an image origin is uncertain, the decision moves to a person. Every action stays in the local record.</p></div><div class="review-stamp"><span>↗</span></div></div><div class="review-statline"><div><strong>' +
-    fmt(data.total) +
-    "</strong><span>IN THE LANE</span></div><div><strong>" +
-    fmt(data.pending) +
-    "</strong><span>AWAITING DECISION</span></div><div><strong>" +
-    fmt(data.reviewed) +
-    "</strong><span>REVIEWED</span></div></div>" +
-    title("The review lane", esc(data.source) + " / LOCAL RECORDS") +
-    '<div class="feed-toolbar"><span class="micro micro-mute">SHOWING ' +
-    Math.min(12, data.shown) +
-    " OF " +
-    data.shown +
-    '</span><div class="segmented"><button data-review-lens="pending" class="' +
-    (state.reviewLens === "pending" ? "active" : "") +
-    '">PENDING</button><button data-review-lens="abstained" class="' +
-    (state.reviewLens === "abstained" ? "active" : "") +
-    '">ABSTAINED</button><button data-review-lens="origin" class="' +
-    (state.reviewLens === "origin" ? "active" : "") +
-    '">ORIGIN UNCERTAIN</button><button data-review-lens="all" class="' +
-    (state.reviewLens === "all" ? "active" : "") +
-    '">ALL</button></div></div><div class="review-list">' +
-    (cards ||
-      notice(
-        "QUEUE CLEAR",
-        "No records in this lane",
-        "Choose another lens or return after new predictions are prepared.",
-        "",
-      )) +
+    '<div class="page-head"><div><h1>Human Review Queue</h1>' +
+    "<p>Posts where the model abstained due to low confidence or where a photo's origin is uncertain are routed here. Decisions are saved locally.</p>" +
+    "</div></div>" +
+    '<div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
+    '<div class="kpi-card"><small>Total Flagged</small><strong>' + fmt(data.total) + "</strong></div>" +
+    '<div class="kpi-card is-warn"><small>Waiting for Decision</small><strong>' + fmt(data.pending) + "</strong></div>" +
+    '<div class="kpi-card is-ok"><small>Reviewed</small><strong>' + fmt(data.reviewed) + "</strong></div>" +
     "</div>" +
-    (data.source.includes("dev")
-      ? '<p class="micro micro-mute" style="margin-top:25px">ABSTENTION SOURCE: SMALL TRAINED-MODEL DEVELOPMENT SAMPLE. FULL EVENT PREDICTIONS ARE PENDING.</p>'
-      : "") +
-    "</div></div>"
+    '<div class="feed-toolbar"><span style="font-size:0.84rem;color:var(--ink-muted)">Showing ' +
+    Math.min(12, data.shown) + " of " + data.shown + " items · Source: " + esc(data.source) + "</span>" +
+    '<div class="segmented">' +
+    '<button type="button" data-review-lens="pending" class="' + (state.reviewLens === "pending" ? "active" : "") + '">Waiting</button>' +
+    '<button type="button" data-review-lens="abstained" class="' + (state.reviewLens === "abstained" ? "active" : "") + '">Low Confidence</button>' +
+    '<button type="button" data-review-lens="origin" class="' + (state.reviewLens === "origin" ? "active" : "") + '">Uncertain Photo</button>' +
+    '<button type="button" data-review-lens="all" class="' + (state.reviewLens === "all" ? "active" : "") + '">All</button>' +
+    "</div></div>" +
+    '<div class="review-list">' +
+    (cards || banner("ok", "Queue clear", "No items match this filter.")) +
+    "</div>"
   );
 }
+
 async function renderReview() {
   const version = ++requestVersion;
-  loading("Opening the review lane");
+  loading("Loading human review queue…");
   try {
     const data = await api("/api/review?" + params({ lens: state.reviewLens }));
     if (version !== requestVersion) return;
@@ -1171,29 +1266,25 @@ async function renderReview() {
             token: b.dataset.token,
             decision: b.dataset.decision,
           });
-          notify("Review decision saved to the local record.");
+          notify("Review decision saved locally.");
           renderReview();
-        } catch (error) {
-          notify(error.message);
+        } catch (err) {
+          notify(err.message);
           b.disabled = false;
         }
       }),
     );
-  } catch (error) {
-    view.innerHTML = notice(
-      "REVIEW ERROR",
-      "Could not open the lane",
-      error.message,
-      "",
-    );
+  } catch (err) {
+    view.innerHTML = banner("bad", "Could not load review queue", err.message);
   }
 }
 
+/* --------------------------------------------------------- 05 Model Accuracy */
 function markdown(text) {
   const lines = String(text || "").split("\n");
-  let html = "",
-    table = [],
-    list = [];
+  let html = "";
+  let table = [];
+  let list = [];
   function flush() {
     if (table.length) {
       const rows = table.filter(
@@ -1212,16 +1303,7 @@ function markdown(text) {
               line
                 .replace(/^\||\|$/g, "")
                 .split("|")
-                .map(
-                  (cell) =>
-                    "<" +
-                    (i === 0 ? "th" : "td") +
-                    ">" +
-                    esc(cell.trim()) +
-                    "</" +
-                    (i === 0 ? "th" : "td") +
-                    ">",
-                )
+                .map((cell) => "<" + (i === 0 ? "th" : "td") + ">" + esc(cell.trim()) + "</" + (i === 0 ? "th" : "td") + ">")
                 .join("") +
               "</tr>",
           )
@@ -1230,10 +1312,7 @@ function markdown(text) {
       table = [];
     }
     if (list.length) {
-      html +=
-        "<ul>" +
-        list.map((item) => "<li>" + esc(item) + "</li>").join("") +
-        "</ul>";
+      html += "<ul>" + list.map((item) => "<li>" + esc(item) + "</li>").join("") + "</ul>";
       list = [];
     }
   }
@@ -1261,102 +1340,70 @@ function markdown(text) {
   flush();
   return html;
 }
-function resultChartHtml(metrics) {
-  if (!Array.isArray(metrics) || metrics.length !== 4)
-    return '<div class="diagram"><span>05</span></div>';
-  return (
-    '<div class="diagram metric-diagram"><div class="metric-chart-heading"><span>OFFICIAL TEST / THREE SEEDS</span><strong>MEAN MACRO-F1</strong></div><div class="metric-chart-rows">' +
-    metrics
-      .map((metric, i) => {
-        const value = Number(metric.value);
-        const width = Math.max(0, Math.min(100, value * 100));
-        return (
-          '<div class="metric-chart-row' +
-          (value < 0.5 ? " weak" : "") +
-          '"><div class="metric-row-label"><span>0' +
-          (i + 1) +
-          " / " +
-          esc(metric.label) +
-          "</span><b>" +
-          esc(value.toFixed(3)) +
-          '</b></div><div class="metric-track"><i style="width:' +
-          width.toFixed(1) +
-          '%"></i></div></div>'
-        );
-      })
-      .join("") +
-    '</div><div class="metric-chart-foot"><span>0.0</span><span>FROZEN RESULT · WEAK SEVERITY HEAD SHOWN</span><span>1.0</span></div></div>'
-  );
-}
 
 function resultsHtml(data) {
+  const metrics = state.bootstrap.headline_metrics || [];
+  const bars = metrics
+    .map((m) => {
+      const val = Number(m.value);
+      const w = Math.max(0, Math.min(100, val * 100)).toFixed(1);
+      return (
+        '<div class="score-row' + (val < 0.5 ? " weak" : "") + '">' +
+        '<div class="score-row-top"><span>' + esc(m.label) + (val < 0.5 ? " (weakest task)" : "") + "</span><strong>" + esc(val.toFixed(3)) + "</strong></div>" +
+        '<div class="score-track"><i style="width:' + w + '%"></i></div></div>'
+      );
+    })
+    .join("");
+
   const list = data.reports
     .map(
-      (report) =>
-        '<button data-report="' +
-        esc(report.id) +
-        '" class="' +
-        (report.id === data.selected ? "active" : "") +
-        '"><small>' +
-        esc(report.kind) +
-        "</small>" +
-        esc(report.title) +
-        "</button>",
+      (r) =>
+        '<button type="button" data-report="' + esc(r.id) + '" class="' + (r.id === data.selected ? "active" : "") + '">' +
+        "<small>" + esc(r.kind) + "</small>" + esc(r.title) + "</button>",
     )
     .join("");
+
   return (
-    '<div class="page"><div class="page-inner">' +
-    pageIndex("05", "RESEARCH RESULTS") +
-    '<div class="results-head"><div class="copy"><span class="micro" style="color:var(--mint)">READ THE EVIDENCE / 05</span><h1>What worked.<br>What didn’t.</h1><p>Four official test scores from three training runs. Damage severity is the weakest task; open a report for the methods and limits.</p></div>' +
-    resultChartHtml(state.bootstrap.headline_metrics) +
-    '</div><div class="ribbon"><div class="ribbon-cell"><small>REPORTS AVAILABLE</small><strong>' +
-    fmt(data.reports.length) +
-    '</strong></div><div class="ribbon-cell"><small>PROVENANCE EVENTS</small><strong>' +
-    fmt(state.bootstrap.provenance_events) +
-    '</strong></div><div class="ribbon-cell"><small>AGGREGATE EVENTS</small><strong>' +
-    fmt(state.bootstrap.events.length) +
-    '</strong></div><div class="ribbon-cell"><small>VERIFIED SITREPS</small><strong>' +
-    fmt(state.bootstrap.sitrep_events.length) +
-    "</strong></div></div>" +
-    title("Research record", "READ ONLY / PRECOMPUTED ARTIFACTS") +
-    '<div class="report-layout"><aside class="report-list">' +
+    '<div class="page-head"><div><h1>Model Accuracy &amp; Research Reports</h1>' +
+    "<p>Official held-out test Macro-F1 scores across 3 Kaggle Tesla T4 seeds, plus all committed research tables and calibration plots.</p>" +
+    "</div></div>" +
+    '<div class="card"><div class="spotlight-head"><h2>Headline Official Test Scores (3-Seed Mean Macro-F1)</h2>' +
+    badge("Frozen Official Test Split", "ok") +
+    '</div><div class="score-bars">' +
+    (bars || '<p style="color:var(--ink-muted)">No headline metrics found.</p>') +
+    '</div><p style="margin:12px 0 0;font-size:0.82rem;color:var(--ink-muted)">Macro-F1 averages F1 equally across all classes (0.0–1.0). Damage severity (DMD) is the weakest head and requires human oversight.</p></div>' +
+    '<div class="kpi-grid">' +
+    '<div class="kpi-card"><small>Reports Available</small><strong>' + fmt(data.reports.length) + "</strong></div>" +
+    '<div class="kpi-card"><small>Provenance Events</small><strong>' + fmt(state.bootstrap.provenance_events) + "</strong></div>" +
+    '<div class="kpi-card"><small>Replay Events</small><strong>' + fmt(state.bootstrap.events.length) + "</strong></div>" +
+    '<div class="kpi-card"><small>Verified Sitrep Events</small><strong>' + fmt(state.bootstrap.sitrep_events.length) + "</strong></div>" +
+    "</div>" +
+    '<div class="section-bar"><h2>Full Research Reports</h2><span>Read-only committed artifacts</span></div>' +
+    '<div class="reports-layout"><aside class="report-nav">' +
     list +
     '</aside><article class="report-paper">' +
     (data.content
       ? markdown(data.content)
-      : notice(
-          "ARTIFACT STATUS",
-          "No result report yet",
-          "This view reads committed reports and does not run experiments.",
-          "sakshi-model evaluate --run <frozen-run>",
-        )) +
+      : banner("neutral", "No report selected", "Choose a report from the list on the left.")) +
     "</article></div>" +
     (data.figures?.length
-      ? '<div class="figure-gallery">' +
+      ? '<div class="section-bar"><h2>Charts &amp; Calibration Plots</h2><span>Generated from frozen evaluation runs</span></div><div class="figure-grid">' +
         data.figures
           .map(
-            (figure) =>
-              '<div class="figure-card"><small>' +
-              esc(figure.label) +
-              '</small><img src="' +
-              figure.src +
-              '" alt="' +
-              esc(figure.alt) +
-              '"><p class="micro micro-mute">SOURCE: FROZEN REPORT ARTIFACT</p></div>',
+            (fig) =>
+              '<div class="figure-card"><small>' + esc(fig.label) + '</small><img src="' + fig.src + '" alt="' + esc(fig.alt) + '" /></div>',
           )
           .join("") +
         "</div>"
-      : "") +
-    "</div></div>"
+      : "")
   );
 }
+
 async function renderResults() {
   const version = ++requestVersion;
-  loading("Opening the research record");
+  loading("Loading accuracy reports…");
   try {
-    const data = await api(
-      "/api/results?" + params({ report: state.report || "" }),
-    );
+    const data = await api("/api/results?" + params({ report: state.report || "" }));
     if (version !== requestVersion) return;
     view.innerHTML = resultsHtml(data);
     document.querySelectorAll("[data-report]").forEach((b) =>
@@ -1365,76 +1412,90 @@ async function renderResults() {
         renderResults();
       }),
     );
-  } catch (error) {
-    view.innerHTML = notice(
-      "RESULT ERROR",
-      "Could not read the record",
-      error.message,
-      "",
-    );
+  } catch (err) {
+    view.innerHTML = banner("bad", "Could not load accuracy reports", err.message);
   }
 }
 
+/* --------------------------------------------------------- Router & Boot */
 function render() {
   requestVersion++;
-  if (state.page === "briefing") renderBriefing();
-  else if (state.page === "classify") {
+  if (state.page === "briefing") {
+    renderBriefing();
+  } else if (state.page === "classify") {
     view.innerHTML = classifyShell();
     bindClassify();
     renderFeaturedCase();
-  } else if (state.page === "replay") renderReplay();
-  else if (state.page === "sitrep") renderSitrep();
-  else if (state.page === "review") renderReview();
-  else renderResults();
+  } else if (state.page === "replay") {
+    renderReplay();
+  } else if (state.page === "sitrep") {
+    renderSitrep();
+  } else if (state.page === "review") {
+    renderReview();
+  } else {
+    renderResults();
+  }
 }
-document
-  .querySelectorAll(".nav-item")
-  .forEach((button) =>
-    button.addEventListener("click", () => changePage(button.dataset.page)),
-  );
-document.getElementById('briefing-link').addEventListener('click', () => changePage('briefing'));
-document.addEventListener('keydown', (event) => {
-  if (state.page !== 'briefing' || event.altKey || event.ctrlKey || event.metaKey ||
-      ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) return;
-  if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+
+document.querySelectorAll(".nav-tab").forEach((b) =>
+  b.addEventListener("click", () => changePage(b.dataset.page)),
+);
+document.getElementById("briefing-link")?.addEventListener("click", () => changePage("briefing"));
+
+document.addEventListener("keydown", (event) => {
+  if (
+    state.page !== "briefing" ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)
+  ) {
+    return;
+  }
+  if (event.key === "ArrowRight" || event.key === "PageDown") {
     event.preventDefault();
-    goBriefingStep(state.briefingStep + 1);
-  } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+    if (state.briefingStep < 3) {
+      state.briefingStep += 1;
+      renderBriefing();
+    }
+  } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
     event.preventDefault();
-    goBriefingStep(state.briefingStep - 1);
-  } else if (event.key === 'Escape') {
-    changePage('classify');
+    if (state.briefingStep > 0) {
+      state.briefingStep -= 1;
+      renderBriefing();
+    }
+  } else if (event.key === "Escape") {
+    changePage("classify");
   }
 });
+
 presentation.addEventListener("change", () => {
   state.classify = null;
   state.explanations = {};
+  state.selectedXaiHead = null;
   state.briefingAnalysis = null;
   state.featuredCase = null;
   state.briefingSitrep = null;
   notify(
     presentation.checked
-      ? "Safe view enabled. Re-analyze a post to refresh its images."
-      : "Presentation mode off. Review images before sharing.",
+      ? "Blur Faces enabled. Re-run a post to refresh blurred images."
+      : "Blur Faces turned off. Inspect photos before sharing.",
   );
   render();
 });
-window.addEventListener("hashchange", () => changePage(location.hash.slice(1)));
+
+window.addEventListener("hashchange", () => changePage(location.hash.slice(1) || "classify"));
+
 (async () => {
   try {
-    loading("Initializing the fieldroom");
+    loading("Starting SAKSHI…");
     state.bootstrap = await api("/api/bootstrap");
     state.event =
       state.bootstrap.events.find((e) => e.id === "hurricane_maria")?.id ||
       state.bootstrap.events[0]?.id ||
       "hurricane_maria";
-    changePage(location.hash.slice(1) || "briefing");
-  } catch (error) {
-    view.innerHTML = notice(
-      "STARTUP ERROR",
-      "Fieldroom unavailable",
-      error.message,
-      "sakshi-app",
-    );
+    changePage(location.hash.slice(1) || "classify");
+  } catch (err) {
+    view.innerHTML = banner("bad", "Could not connect to local server", err.message, "sakshi-app");
   }
 })();
