@@ -1590,17 +1590,38 @@ function resultsHtml(data) {
     })
     .join("");
 
-  const list = data.reports
-    .map(
-      (r) =>
-        '<button type="button" data-report="' + esc(r.id) + '" class="' + (r.id === data.selected ? "active" : "") + '">' +
-        "<small>" + esc(r.kind) + "</small>" + esc(r.title) + "</button>",
-    )
-    .join("");
+  const evidenceSummary =
+    '<div class="card">' +
+    '<div class="spotlight-head"><h2>System Evidence Summary</h2>' +
+    badge("Verified Frozen Artifacts", "primary") +
+    "</div>" +
+    '<ul class="obs-list">' +
+    "<li><strong>Classifier Calibration &amp; Gating:</strong> <code>0.0</code> hierarchical label contradictions across all 3 seeds; calibrated abstention retains <strong>90.8–93.2%</strong> of humanitarian test posts while routing low-confidence cases to Human Review.</li>" +
+    '<li><strong>Temporal Image Provenance:</strong> <strong>0.606</strong> precision / <strong>0.694</strong> recall on 432 transformed closed-world benchmark cases (screenshot recall <code>0.069</code>; "no archive match" does not establish global novelty).</li>' +
+    "<li><strong>Known Limit:</strong> Damage severity (<strong>0.432 ± 0.006</strong> DMD; <strong>0.546 ± 0.014</strong> gold-gated CrisisMMD) is the weakest head and requires human oversight.</li>" +
+    "</ul></div>";
+
+  const visibleFigures = (data.figures || []).filter(
+    (fig) => !/calibration/i.test(String(fig.label || "")),
+  );
+  const plotsCard = visibleFigures.length
+    ? '<div class="card"><div class="spotlight-head"><h2>Abstention &amp; Risk–Coverage Plot</h2>' +
+      badge("Frozen Official Test", "neutral") +
+      '</div><div class="figure-grid"' +
+      (visibleFigures.length === 1 ? ' style="grid-template-columns:minmax(0,720px)"' : "") +
+      ">" +
+      visibleFigures
+        .map(
+          (fig) =>
+            '<div class="figure-card"><small>' + esc(fig.label) + '</small><img src="' + fig.src + '" alt="' + esc(fig.alt) + '" /></div>',
+        )
+        .join("") +
+      "</div></div>"
+    : "";
 
   return (
-    '<div class="page-head"><div><h1>Model Accuracy &amp; Research Reports</h1>' +
-    "<p>Official held-out test Macro-F1 scores across 3 Kaggle Tesla T4 seeds, plus all committed research tables and calibration plots.</p>" +
+    '<div class="page-head"><div><h1>Model Accuracy</h1>' +
+    "<p>Official held-out test Macro-F1 scores across 3 Kaggle Tesla T4 seeds, system verification summary, and abstention risk–coverage.</p>" +
     "</div></div>" +
     '<div class="card"><div class="spotlight-head"><h2>Headline Official Test Scores (3-Seed Mean Macro-F1)</h2>' +
     badge("Frozen Official Test Split", "ok") +
@@ -1608,49 +1629,27 @@ function resultsHtml(data) {
     (bars || '<p style="color:var(--ink-muted)">No headline metrics found.</p>') +
     '</div><p style="margin:12px 0 0;font-size:0.82rem;color:var(--ink-muted)">Macro-F1 averages F1 equally across all classes (0.0–1.0). Damage severity (DMD) is the weakest head and requires human oversight.</p></div>' +
     '<div class="kpi-grid">' +
-    '<div class="kpi-card"><small>Reports Available</small><strong>' + fmt(data.reports.length) + "</strong></div>" +
+    '<div class="kpi-card is-ok"><small>Label Contradictions</small><strong>0.0</strong></div>' +
     '<div class="kpi-card"><small>Provenance Events</small><strong>' + fmt(state.bootstrap.provenance_events) + "</strong></div>" +
     '<div class="kpi-card"><small>Replay Events</small><strong>' + fmt(state.bootstrap.events.length) + "</strong></div>" +
     '<div class="kpi-card"><small>Verified Sitrep Events</small><strong>' + fmt(state.bootstrap.sitrep_events.length) + "</strong></div>" +
     "</div>" +
-    '<div class="section-bar"><h2>Full Research Reports</h2><span>Read-only committed artifacts</span></div>' +
-    '<div class="reports-layout"><aside class="report-nav">' +
-    list +
-    '</aside><article class="report-paper">' +
-    (data.content
-      ? markdown(data.content)
-      : banner("neutral", "No report selected", "Choose a report from the list on the left.")) +
-    "</article></div>" +
-    (data.figures?.length
-      ? '<div class="section-bar"><h2>Charts &amp; Calibration Plots</h2><span>Generated from frozen evaluation runs</span></div><div class="figure-grid">' +
-        data.figures
-          .map(
-            (fig) =>
-              '<div class="figure-card"><small>' + esc(fig.label) + '</small><img src="' + fig.src + '" alt="' + esc(fig.alt) + '" /></div>',
-          )
-          .join("") +
-        "</div>"
-      : "")
+    evidenceSummary +
+    plotsCard
   );
 }
 
 async function renderResults() {
   const version = ++requestVersion;
-  if (!view.querySelector("[data-report]")) {
-    loading("Loading accuracy reports…");
+  if (!view.querySelector(".score-row")) {
+    loading("Loading model accuracy…");
   }
   try {
-    const data = await api("/api/results?" + params({ report: state.report || "" }));
+    const data = await api("/api/results?" + params({}));
     if (version !== requestVersion) return;
     view.innerHTML = resultsHtml(data);
-    document.querySelectorAll("[data-report]").forEach((b) =>
-      b.addEventListener("click", () => {
-        state.report = b.dataset.report;
-        renderResults();
-      }),
-    );
   } catch (err) {
-    view.innerHTML = banner("bad", "Could not load accuracy reports", err.message);
+    view.innerHTML = banner("bad", "Could not load model accuracy", err.message);
   }
 }
 
