@@ -36,7 +36,7 @@ def classify(predictor: Predictor, text: str | None, image: Image.Image | None) 
     tokens = np.zeros(TOKEN_SHAPE, dtype=np.float32)
     if image is not None:
         if predictor._live_clip is None:
-            predictor._live_clip = ClipFeaturizer(device="cpu")
+            predictor._live_clip = ClipFeaturizer(device=str(predictor.device))
         batch, _ = predictor._live_clip.encode([image])
         tokens = np.asarray(batch[0], dtype=np.float32)
     identity = sha256((model_text or "").encode() + (image.tobytes() if image is not None else b"")).hexdigest()[:16]
@@ -68,14 +68,18 @@ def example_for(predictor: Predictor, result: LiveResult) -> tuple[Example, Live
 
 
 def explain(predictor: Predictor, result: LiveResult, head: str) -> tuple[object | None, object | None]:
-    example, live = example_for(predictor, result)
-    text = (
-        integrated_gradients(predictor.model, predictor.tokenizer, example, head)
-        if head in {"informative", "humanitarian"}
-        else None
-    )
-    image = grad_cam(predictor.model, live, example, head) if live is not None else None
-    return text, image
+    try:
+        example, live = example_for(predictor, result)
+        text = (
+            integrated_gradients(predictor.model, predictor.tokenizer, example, head)
+            if head in {"informative", "humanitarian"}
+            else None
+        )
+        image = grad_cam(predictor.model, live, example, head) if live is not None else None
+        return text, image
+    finally:
+        if getattr(getattr(predictor, "device", None), "type", None) == "cuda":
+            torch.cuda.empty_cache()
 
 
 def overlay(image: Image.Image, heatmap: np.ndarray, *, presentation: bool) -> Image.Image:

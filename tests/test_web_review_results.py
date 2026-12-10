@@ -278,3 +278,94 @@ def test_classify_enqueues_seen_before_origin_and_parses_time_without_event(tmp_
     # 3. Valid event with empty time keeps event=None when time is None.
     web._classify({"text": "Flooded street", "image": encoded, "event": "hurricane_maria", "time": ""})
     assert calls[-1] == (None, None)
+
+
+def test_model_device_selection_and_live_clip_device_matching(tmp_path, monkeypatch):
+    import numpy as np
+    import torch
+
+    from maledis.app import live
+    from maledis.data.features import TOKEN_SHAPE
+    from maledis.models.predict import Predictor
+
+    # 1. web._model() defaults to "auto" and honors MALEDIS_DEVICE.
+    run = tmp_path / "runs" / "classifier" / "full-s0-test"
+    run.mkdir(parents=True)
+    for name in ("temperatures.json", "thresholds.json"):
+        (run / name).touch()
+    seen_devices: list[str] = []
+
+    def fake_from_run(path, *, device="auto"):
+        seen_devices.append(device)
+        return SimpleNamespace(device=torch.device("cpu"))
+
+    monkeypatch.setattr(web, "ROOT", tmp_path)
+    monkeypatch.setattr(data, "classifier_run", lambda root: run)
+    monkeypatch.setattr(Predictor, "from_run", staticmethod(fake_from_run))
+
+    monkeypatch.delenv("MALEDIS_DEVICE", raising=False)
+    pred = web._model()
+    assert seen_devices[-1] == "auto"
+    assert pred.dashboard_calibrated is True
+
+    monkeypatch.setenv("MALEDIS_DEVICE", "cpu")
+    web._model()
+    assert seen_devices[-1] == "cpu"
+
+    # 2. web._classify() exposes predictor.device in the response payload.
+    head = HeadOutput(label="informative", probs={"informative": 0.9}, status="predicted")
+    fake_prediction = SimpleNamespace(
+        informative=head,
+        humanitarian=head,
+        severity=head,
+        disaster_type=head,
+        abstain=False,
+        abstain_reason=None,
+        modality_weights={"text": 1.0, "image": 0.0},
+        model_id="test-model",
+    )
+    fake_predictor = SimpleNamespace(device=torch.device("cuda", 0), _live_clip=None, dashboard_calibrated=True)
+    with monkeypatch.context() as mp:
+        mp.setattr(web, "_predictor", lambda: fake_predictor)
+        mp.setattr(
+            "maledis.app.live.classify",
+            lambda p, text, img: SimpleNamespace(prediction=fake_prediction, text_clean="Alert"),
+        )
+        classified = web._classify({"text": "Alert"})
+    assert classified["device"] == "cuda:0"
+
+    # 3. live.classify() passes str(predictor.device) to ClipFeaturizer.
+    clip_devices: list[str] = []
+
+    class FakeClip:
+        def __init__(self, *, device="auto"):
+            clip_devices.append(device)
+
+        def encode(self, images):
+            return np.zeros((len(images), *TOKEN_SHAPE), dtype=np.float32), None
+
+    monkeypatch.setattr(live, "ClipFeaturizer", FakeClip)
+    img = Image.new("RGB", (16, 16), color=(10, 20, 30))
+    dummy_pred = SimpleNamespace(
+        device=torch.device("cuda", 0),
+        _live_clip=None,
+        _predict_batch=lambda items: [(fake_prediction, None)],
+    )
+    live.classify(dummy_pred, "Alert", img)
+    assert clip_devices == ["cuda:0"]
+
+    # 4. live.explain() calls torch.cuda.empty_cache() in finally for cuda devices only.
+    cache_clears = 0
+
+    def fake_empty_cache():
+        nonlocal cache_clears
+        cache_clears += 1
+
+    monkeypatch.setattr(torch.cuda, "empty_cache", fake_empty_cache)
+    monkeypatch.setattr(live, "example_for", lambda p, r: (None, None))
+
+    live.explain(SimpleNamespace(device=torch.device("cpu")), SimpleNamespace(), "severity")
+    assert cache_clears == 0
+
+    live.explain(SimpleNamespace(device=torch.device("cuda", 0)), SimpleNamespace(), "severity")
+    assert cache_clears == 1

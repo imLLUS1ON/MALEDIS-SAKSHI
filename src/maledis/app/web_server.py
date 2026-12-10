@@ -808,7 +808,8 @@ def _model():
     run = data.classifier_run(ROOT)
     if run is None:
         raise ValueError("Classifier checkpoint missing")
-    predictor = Predictor.from_run(run, device="cpu")
+    device = os.environ.get("MALEDIS_DEVICE", "auto")
+    predictor = Predictor.from_run(run, device=device)
     predictor.dashboard_calibrated = all((run / name).is_file() for name in ("temperatures.json", "thresholds.json"))
     return predictor
 
@@ -936,6 +937,7 @@ def _classify(payload: dict) -> dict:
         "abstain_reason": prediction.abstain_reason,
         "modality": prediction.modality_weights,
         "model": prediction.model_id,
+        "device": str(getattr(predictor, "device", "cpu")),
         "calibrated": getattr(predictor, "dashboard_calibrated", False),
         "origin": origin,
         "non_english": non_english_warning(text),

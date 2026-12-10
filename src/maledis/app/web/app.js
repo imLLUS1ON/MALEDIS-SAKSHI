@@ -52,6 +52,13 @@ function displayName(value) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function deviceLabel(device) {
+  const raw = String(device || "").toLowerCase();
+  if (raw.startsWith("cuda")) return "GPU (CUDA)";
+  if (raw === "mps") return "GPU (MPS)";
+  return "CPU";
+}
+
 function plainReason(value) {
   const raw = String(value || "Human review requested");
   if (/^low_confidence:/i.test(raw)) {
@@ -290,7 +297,7 @@ function classifyShell() {
     '<input id="context-time" type="text" inputmode="numeric" value="25/09/2017 12:00" placeholder="DD/MM/YYYY HH:MM" /></div>' +
     "</div>" +
     '<div class="form-actions">' +
-    '<span class="form-note">Runs 100% locally on CPU · Text-only, photo-only, or both supported</span>' +
+    '<span class="form-note">Runs 100% locally · Text-only, photo-only, or both supported</span>' +
     '<button class="btn btn-primary" type="submit" id="analyze-submit">Analyze Post</button>' +
     "</div></form>" +
     '<div id="featured-case">' + spotlightHtml(state.featuredCase) + "</div>" +
@@ -438,6 +445,7 @@ function classifyOutput(result) {
     '<div class="section-bar"><h2>Analysis Result</h2><span>Model: ' +
     esc(result.model) +
     (result.calibrated ? " · Calibrated probabilities" : " · Uncalibrated") +
+    (result.device ? " · " + esc(deviceLabel(result.device)) : "") +
     "</span></div>" +
     statusBanner +
     langWarning +
@@ -541,7 +549,10 @@ function bindXaiPills() {
         return;
       }
       paintActive();
-      out.innerHTML = '<div class="loading-box" style="padding:24px"><span class="spinner"></span><p>Computing explanation on CPU…</p></div>';
+      out.innerHTML =
+        '<div class="loading-box" style="padding:24px"><span class="spinner"></span><p>Computing explanation on ' +
+        esc(deviceLabel(state.classify?.device)) +
+        "…</p></div>";
       const token = state.classify.token;
       try {
         const res = await post("/api/explain", {
@@ -758,7 +769,7 @@ function briefingModelHtml(result) {
   if (!result) {
     return (
       '<div class="card-subtle" style="text-align:center;padding:28px 18px">' +
-      "<strong>Ready to run locally on CPU</strong>" +
+      "<strong>Ready to run locally</strong>" +
       '<p style="margin:6px 0 0;font-size:0.86rem;color:var(--ink-muted)">Click <b>Run This Case Live</b> to run the pinned Hurricane Maria flood post through the 4-head classifier and photo-origin check.</p></div>'
     );
   }
@@ -854,7 +865,7 @@ function briefingHtml(caseData, sitrep) {
       '<div style="margin-top:14px"><button type="button" id="briefing-run" class="btn btn-primary"' +
       (hasCase ? "" : " disabled") +
       ">Run This Case Live</button></div>" +
-      '<p style="font-size:0.78rem;margin-top:8px">First run loads cached weights (~5–10 s on CPU).</p>' +
+      '<p style="font-size:0.78rem;margin-top:8px">First run loads cached weights (~5–10 s on CPU; faster on GPU).</p>' +
       '</div><div id="briefing-model-output">' +
       briefingModelHtml(state.briefingAnalysis) +
       "</div></div>";

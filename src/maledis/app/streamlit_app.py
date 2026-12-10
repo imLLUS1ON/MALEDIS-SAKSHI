@@ -19,11 +19,11 @@ from maledis.data.events import EVENTS
 ROOT = Path(os.environ.get("MALEDIS_APP_ROOT", paths.REPO)).expanduser().resolve()
 
 
-@st.cache_resource(show_spinner="Loading calibrated classifier on CPU…")
+@st.cache_resource(show_spinner="Loading calibrated classifier…")
 def _predictor(run: str):
     from maledis.models.predict import Predictor
 
-    return Predictor.from_run(Path(run), device="cpu")
+    return Predictor.from_run(Path(run), device=os.environ.get("MALEDIS_DEVICE", "auto"))
 
 
 @st.cache_resource(show_spinner="Opening image provenance index…")
