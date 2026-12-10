@@ -64,6 +64,9 @@ function plainReason(value) {
 function plainOriginStatus(status) {
   const map = {
     recycled: { text: "Recycled from earlier disaster", tone: "bad" },
+    seen_before: { text: "Seen earlier in local archive — needs review", tone: "warn" },
+    cross_event_concurrent: { text: "Shared across concurrent events — needs review", tone: "warn" },
+    match_undated: { text: "Matched earlier photo (undated) — needs review", tone: "warn" },
     template_match: { text: "Shared graphic / template", tone: "warn" },
     duplicate: { text: "Same-event repost", tone: "neutral" },
     concurrent: { text: "Shared across concurrent events", tone: "warn" },

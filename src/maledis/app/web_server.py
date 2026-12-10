@@ -446,7 +446,7 @@ def _review_items() -> tuple[list[dict], str]:
     return sorted(items.values(), key=lambda item: (item["kind"] != "abstained", item["kind"], item["id"])), source
 
 
-_LIVE_FLAGGED_ORIGINS = {"recycled", "cross_event_concurrent", "match_undated", "template_match"}
+_LIVE_FLAGGED_ORIGINS = {"recycled", "seen_before", "cross_event_concurrent", "match_undated", "template_match"}
 
 
 def _decision_path() -> Path:
@@ -865,7 +865,7 @@ def _classify(payload: dict) -> dict:
                 index = _index(ClipGraphicScorer, ProvenanceIndex)
                 index.live_featurizer = predictor._live_clip
                 event = payload.get("event") if payload.get("event") in EVENTS else None
-                time = _parse_post_time(payload.get("time")) if event else None
+                time = _parse_post_time(payload.get("time"))
                 checked = index.check(image=image, event=event if time else None, time=time)
                 origin = {
                     "status": checked.status.value,

@@ -1,12 +1,18 @@
 """Current local predictions feed review; dev scores stay separate from archives."""
 
+import base64
+import io
 import json
+from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+from PIL import Image
 
 from maledis.app import data
 from maledis.app import web_server as web
+from maledis.types import HeadOutput, ProvenanceResult, ProvStatus
 
 
 def test_local_queue_decisions_roundtrip_and_validation(tmp_path, monkeypatch):
@@ -203,3 +209,72 @@ def test_parse_post_time_accepts_indian_and_iso_formats():
     assert web._parse_post_time("2017-09-25T12:00").strftime("%Y-%m-%d %H:%M") == "2017-09-25 12:00"
     with pytest.raises(ValueError, match="Invalid post date/time"):
         web._parse_post_time("not-a-date")
+
+
+def test_classify_enqueues_seen_before_origin_and_parses_time_without_event(tmp_path, monkeypatch):
+    assert "seen_before" in web._LIVE_FLAGGED_ORIGINS
+
+    buf = io.BytesIO()
+    Image.new("RGB", (16, 16), color=(120, 140, 160)).save(buf, format="PNG")
+    encoded = base64.b64encode(buf.getvalue()).decode("ascii")
+
+    head = HeadOutput(label="informative", probs={"informative": 0.95}, status="predicted")
+    prediction = SimpleNamespace(
+        informative=head,
+        humanitarian=head,
+        severity=head,
+        disaster_type=head,
+        abstain=False,
+        abstain_reason=None,
+        modality_weights={"text": 0.5, "image": 0.5},
+        model_id="test-model",
+    )
+    fake_result = SimpleNamespace(prediction=prediction, text_clean="Flooded street")
+    fake_predictor = SimpleNamespace(_live_clip=None, dashboard_calibrated=True)
+
+    calls: list[tuple[str | None, datetime | None]] = []
+
+    class FakeIndex:
+        live_featurizer = None
+
+        def check(self, *, image, event, time):
+            calls.append((event, time))
+            return ProvenanceResult(
+                post_id="live-upload",
+                status=ProvStatus.SEEN_BEFORE,
+                tier="clip",
+                similarity=0.98,
+                phash_distance=None,
+                origin_post_id=None,
+                origin_event="hurricane_maria",
+                origin_first_seen=datetime(2017, 9, 20, 12, 0, tzinfo=timezone.utc),
+                top_match_post_id=None,
+                query_time=time,
+                query_is_graphic=False,
+                index_size=100,
+            )
+
+    monkeypatch.setattr(web, "ROOT", tmp_path)
+    monkeypatch.setattr(web, "_predictor", lambda: fake_predictor)
+    monkeypatch.setattr(web, "_index", lambda *args, **kwargs: FakeIndex())
+    monkeypatch.setattr("maledis.app.live.classify", lambda predictor, text, image: fake_result)
+
+    # 1. Valid time with no event still parses time and enqueues seen_before to live review.
+    response = web._classify({"text": "Flooded street", "image": encoded, "time": "25/09/2017 12:00"})
+    assert calls[-1] == (None, datetime(2017, 9, 25, 12, 0, tzinfo=timezone.utc))
+    assert response["origin"]["status"] == "seen_before"
+    assert response["queued_for_review"] is True
+    assert response["live_review_pending"] == 1
+
+    pending = web._review_view("pending", True, source="live")
+    assert pending["pending"] == 1
+    assert pending["items"][0]["kind"] == "seen_before"
+    assert "seen before" in pending["items"][0]["reason"].lower()
+
+    # 2. Empty time with no event yields (None, None).
+    web._classify({"text": "Flooded street", "image": encoded, "time": ""})
+    assert calls[-1] == (None, None)
+
+    # 3. Valid event with empty time keeps event=None when time is None.
+    web._classify({"text": "Flooded street", "image": encoded, "event": "hurricane_maria", "time": ""})
+    assert calls[-1] == (None, None)
