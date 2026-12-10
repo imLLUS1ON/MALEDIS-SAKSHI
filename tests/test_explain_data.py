@@ -6,16 +6,16 @@ import pandas as pd
 import pytest
 import torch
 
-from sakshi import paths
-from sakshi.data.features import ClipFeaturizer
-from sakshi.explain.gradcam import LiveClipFeaturizer
-from sakshi.images import load_rgb
-from sakshi.models.data import FeatureStore
+from maledis import paths
+from maledis.data.features import ClipFeaturizer
+from maledis.explain.gradcam import LiveClipFeaturizer
+from maledis.images import load_rgb
+from maledis.models.data import FeatureStore
 
 
 @pytest.mark.data
 @pytest.mark.skipif(
-    os.environ.get("SAKSHI_RUN_DATA_TESTS") != "1", reason="set SAKSHI_RUN_DATA_TESTS=1 with private data/model caches"
+    os.environ.get("MALEDIS_RUN_DATA_TESTS") != "1", reason="set MALEDIS_RUN_DATA_TESTS=1 with private data/model caches"
 )
 def test_five_real_images_match_existing_frozen_clip_cache():
     torch.set_num_threads(2)

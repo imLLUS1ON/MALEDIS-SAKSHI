@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sakshi.eval import bootstrap, metrics, selectors
+from maledis.eval import bootstrap, metrics, selectors
 
 
 def test_official_selector_asserts_size_and_unified_test_membership():

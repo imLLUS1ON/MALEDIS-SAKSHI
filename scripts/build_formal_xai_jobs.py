@@ -13,17 +13,17 @@ JOBS = ROOT / "runs/transfer/kaggle_jobs"
 HEADS = ("informative", "humanitarian", "severity", "disaster_type")
 AUDITS = {"faithfulness": 500, "sanity": 100}
 DATASETS = [
-    "varun0636/sakshi-formal-xai-inputs-20261026",
-    "varun0636/sakshi-gpu-inputs-20261025",
-    "varun0636/sakshi-vlm-images-20261026",
+    "imLLUSION/maledis-formal-xai-inputs-20261026",
+    "imLLUSION/maledis-gpu-inputs-20261025",
+    "imLLUSION/maledis-vlm-images-20261026",
 ]
 IMAGE_DIGEST = "9a6bcfda6d03b2cd9aa347ee8c1bae62043328ed0f4afe9bda014e4f8bbf9435"
 
 RUN = r"""
 import json, logging, time, zipfile
 
-from sakshi.compute.files import hash_file
-from sakshi.explain.workflow import audit
+from maledis.compute.files import hash_file
+from maledis.explain.workflow import audit
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s', force=True)
 run = ROOT / 'runs/classifier' / inventory['run_id']
@@ -61,7 +61,7 @@ def build() -> list[Path]:
             notebook = nbformat.v4.new_notebook(
                 cells=[
                     nbformat.v4.new_markdown_cell(
-                        f"# SAKSHI WP3 · {kind} · {head}\n\n"
+                        f"# MALEDIS WP3 · {kind} · {head}\n\n"
                         f"Frozen official-test selector, seed 0, {count} posts, private GPU audit."
                     ),
                     nbformat.v4.new_code_cell(f"KIND = {kind!r}\nHEAD = {head!r}\nCOUNT = {count}\n" + SETUP),
@@ -74,11 +74,11 @@ def build() -> list[Path]:
                 if cell.cell_type == "code":
                     compile(cell.source, f"{name}-cell-{index}", "exec")
             nbformat.validate(notebook)
-            path = job / f"sakshi-{name}.ipynb"
+            path = job / f"maledis-{name}.ipynb"
             nbformat.write(notebook, path)
             metadata = {
-                "id": f"varun0636/sakshi-{name}",
-                "title": f"SAKSHI {name.replace('-', ' ').title()}",
+                "id": f"imLLUSION/maledis-{name}",
+                "title": f"MALEDIS {name.replace('-', ' ').title()}",
                 "code_file": path.name,
                 "language": "python",
                 "kernel_type": "notebook",

@@ -7,9 +7,9 @@ import json
 import numpy as np
 import pandas as pd
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
-from sakshi.eval import metrics, selectors
+from maledis import paths
+from maledis.compute.files import hash_file
+from maledis.eval import metrics, selectors
 
 FULL = paths.REPO / "runs/classifier/full-s0-20261024-062724"
 B6 = paths.REPO / "runs/transfer/kaggle_outputs/b6-results/b6"

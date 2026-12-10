@@ -7,8 +7,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
+from maledis import paths
+from maledis.compute.files import hash_file
 
 EVENTS = (
     "srilanka_floods",
@@ -39,7 +39,7 @@ def completed(output: Path) -> bool:
 
 
 def main() -> None:
-    executable = paths.REPO / ".venv/bin/sakshi-baselines"
+    executable = paths.REPO / ".venv/bin/maledis-baselines"
     env = {**os.environ, "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "2"}
     for event in EVENTS:
         text = source("b1-text", event)

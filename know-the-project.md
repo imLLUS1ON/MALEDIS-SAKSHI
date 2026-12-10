@@ -1,7 +1,7 @@
-# Know the Project: SAKSHI
+# Know the Project: MALEDIS
 
-> **SAKSHI** — **S**ituational **A**wareness through **K**nowledge **S**ynthesis and **H**uman-**I**ntertable AI  
-> *A simplified, plain-English guide to the entire project (distilled from [SAKSHI_design_spec_v2.md](SAKSHI_design_spec_v2.md)).*
+> **MALEDIS** — Multi-Task AI with LLM-based Explainable Disaster Intelligence from Social Media  
+> *A simplified, plain-English guide to the entire project (distilled from [MALEDIS_design_spec_v2.md](MALEDIS_design_spec_v2.md)).*
 
 ---
 
@@ -10,7 +10,7 @@
 During a disaster (earthquake, hurricane, flood, wildfire), social media floods with thousands of posts. Most are noise, many photos are reposts, and **some photos are recycled from completely different, older disasters** to spread panic or misinformation.
 
 Existing disaster AI tools only tell you ***what a post says***.  
-**SAKSHI** also tells you ***whether to believe it***, ***why the AI made that decision***, and writes a ***machine-verified situation report (sitrep)*** where every single sentence is cited and checked for hallucinations.
+**MALEDIS** also tells you ***whether to believe it***, ***why the AI made that decision***, and writes a ***machine-verified situation report (sitrep)*** where every single sentence is cited and checked for hallucinations.
 
 ---
 
@@ -63,13 +63,13 @@ L6  FIELDROOM      Local web dashboard: Investigate a live post · Replay an eve
 ## 4. Layer-by-Layer Breakdown (Easy to Explain)
 
 ### L0 — Data & Feature Preparation
-SAKSHI combines three academic crisis datasets:
+MALEDIS combines three academic crisis datasets:
 1. **CrisisMMD v2.0** (~18,083 text+image tweets across 7 disasters: Hurricanes Harvey/Irma/Maria, California Wildfires, Mexico & Iraq-Iran Earthquakes, Sri Lanka Floods). Supervises **informativeness**, **humanitarian category**, and **damage severity**.
 2. **Crisis Image Benchmark — CIB** (~17,602 images from `AIDR-DT` and `DMD`). Supervises **disaster type** and adds extra **damage severity** images.
 3. **HumAID** (text-only tweets across 11 events). Kept strictly for text-only robustness evaluation.
 
 **Why we fix splits (leakage-free unified split):**  
-In the original CrisisMMD dataset, the same tweet or near-duplicate image can appear in train for one task and test for another. SAKSHI links identical tweets, exact image matches, and visually near-duplicate images (perceptual hash Hamming distance &le; 8) into **connected components**, guaranteeing that an entire component stays together in `train`, `dev`, or `test`.
+In the original CrisisMMD dataset, the same tweet or near-duplicate image can appear in train for one task and test for another. MALEDIS links identical tweets, exact image matches, and visually near-duplicate images (perceptual hash Hamming distance &le; 8) into **connected components**, guaranteeing that an entire component stays together in `train`, `dev`, or `test`.
 
 **Why we precompute CLIP features:**  
 Every image is passed once through a **frozen OpenAI CLIP ViT-B/16** model to save:
@@ -91,13 +91,13 @@ Given a post (text, image, or both), the classifier predicts **4 main tasks**:
 * **Missing modality handling**: If a post has no text or no image, a learned placeholder token (`NO_TXT` or `NO_IMG`) stands in.
 * **Bidirectional Cross-Attention**: 2 layers where text tokens attend to image patches and image patches attend to text tokens.
 * **Dynamic Modality Gate**: Computes adaptive weights ($\alpha_{\text{text}}, \alpha_{\text{image}}$) so the UI can even report *"62% image-driven"*.
-* **Hierarchical Gating (Zero Contradictions)**: If a post is predicted `not_informative`, the system mathematically forces `humanitarian = not_humanitarian` and `severity = n/a`. It is impossible for SAKSHI to say *"not informative, severe damage"*.
+* **Hierarchical Gating (Zero Contradictions)**: If a post is predicted `not_informative`, the system mathematically forces `humanitarian = not_humanitarian` and `severity = n/a`. It is impossible for MALEDIS to say *"not informative, severe damage"*.
 * **Training tricks**: Focal loss ($\gamma = 2$) with inverse square-root class weights for class imbalance, 15% random text/image modality dropout for single-modality robustness, post-training **temperature scaling** for calibrated probabilities, and **abstention** (routing low-confidence posts to a human review queue).
 
 ---
 
 ### L2 — Temporal Provenance (WP2 — Innovation C1)
-When a new post with an image arrives at timestamp $t_q$, SAKSHI searches a **time-filtered archive** containing only images first seen **strictly before** $t_q$ (never future images, never other images from the same tweet).
+When a new post with an image arrives at timestamp $t_q$, MALEDIS searches a **time-filtered archive** containing only images first seen **strictly before** $t_q$ (never future images, never other images from the same tweet).
 
 **Two-tier matching:**
 * **Tier 1 (Exact/Near-exact)**: 64-bit Perceptual Hash (`pHash`) with Hamming distance &le; 8.
@@ -140,7 +140,7 @@ A local LLM (`Qwen2.5-7B-Instruct` via Ollama or Hugging Face) reads up to 25 Ev
 
 ---
 
-### L6 — The SAKSHI Fieldroom Dashboard (WP6)
+### L6 — The MALEDIS Fieldroom Dashboard (WP6)
 Three operating modes:
 * **Interactive (`Investigate`)**: Type a tweet and/or upload an image &rarr; get live 4-head predictions, confidence/abstention status, local image history lookup, and on-demand word + image explanations.
 * **Event Replay (`Event replay` / `Situation report`)**: Step through a historical disaster window by window to inspect verified vs. rejected sitrep claims.
@@ -165,7 +165,7 @@ If someone asks *"How do you prevent data leakage, hallucinations, or shortcuts?
 
 * **Research prototype, not an emergency alert tool**: Designed as a human-in-the-loop decision-support prototype.
 * **Damage severity is the hardest head**: In the 3-seed benchmark, macro-F1 was strong on Informativeness (~0.92), Disaster Type (~0.86), and Humanitarian (~0.82), but lower on Damage Severity (~0.44)—so severity should not drive unattended decisions.
-* **Closed-world provenance**: "No match" only means the image wasn't in SAKSHI's local archive; it cannot prove the image never existed elsewhere on the internet. Heavy screenshots (e.g., phone UI borders) are also hard to match.
+* **Closed-world provenance**: "No match" only means the image wasn't in MALEDIS's local archive; it cannot prove the image never existed elsewhere on the internet. Heavy screenshots (e.g., phone UI borders) are also hard to match.
 
 ---
 
@@ -173,8 +173,8 @@ If someone asks *"How do you prevent data leakage, hallucinations, or shortcuts?
 
 * **Q: Why use BERTweet + frozen CLIP instead of a single Vision-Language Model (VLM) for classification?**  
   **A:** Freezing CLIP and caching its 50 spatial patch tokens lets us train a calibrated multi-task cross-attention classifier in ~14 minutes on a single T4 GPU, keeps the model small enough to run live on a laptop CPU with Grad-CAM/Integrated Gradients, and reuses the exact same CLIP embeddings for fast image provenance retrieval.
-* **Q: How is SAKSHI different from a normal disaster tweet classifier?**  
-  **A:** Standard classifiers only predict labels. SAKSHI adds **temporal provenance** (catching recycled old-disaster photos before they distort situational awareness) and **verified sitrep generation** (forcing every LLM claim through 5 automated verification gates and exposing rejected claims).
+* **Q: How is MALEDIS different from a normal disaster tweet classifier?**  
+  **A:** Standard classifiers only predict labels. MALEDIS adds **temporal provenance** (catching recycled old-disaster photos before they distort situational awareness) and **verified sitrep generation** (forcing every LLM claim through 5 automated verification gates and exposing rejected claims).
 * **Q: Why do you keep rejected LLM sentences visible instead of deleting them?**  
   **A:** Hiding failures makes an AI look more reliable than it actually is. Showing rejected sentences with their exact gate failure reasons (e.g., unsupported number or NLI contradiction) lets human operators audit trustworthiness transparently.
 * **Q: How do you prevent the model from cheating on train/test splits?**  

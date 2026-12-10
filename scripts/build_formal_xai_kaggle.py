@@ -24,7 +24,7 @@ if len(inputs) != 1 or len(images) != 1 or len(bases) != 1:
     raise RuntimeError(f'expected one audit input, official image and base cache dataset: {inputs}, {images}, {bases}')
 inventory = json.loads(inputs[0].read_text())
 image_inventory = json.loads(images[0].read_text())
-ROOT = Path('/kaggle/working/sakshi')
+ROOT = Path('/kaggle/working/maledis')
 PROCESSED = ROOT / 'data/processed'
 BASE = bases[0].parent
 def digest_file(path):
@@ -64,8 +64,8 @@ if (
     raise RuntimeError('official image manifest differs from the frozen classifier')
 raw = ROOT / 'data/raw'
 raw.symlink_to(images[0].parent / 'official_images', target_is_directory=True)
-os.environ['SAKSHI_PROCESSED_DIR'] = str(PROCESSED)
-os.environ['HF_HOME'] = '/kaggle/temp/sakshi_formal_xai_hf_cache'
+os.environ['MALEDIS_PROCESSED_DIR'] = str(PROCESSED)
+os.environ['HF_HOME'] = '/kaggle/temp/maledis_formal_xai_hf_cache'
 os.environ['TOKENIZERS_PARALLELISM'] = 'false'
 os.chdir(ROOT)
 print({
@@ -94,9 +94,9 @@ print({'torch': torch.__version__, 'gpu': torch.cuda.get_device_name(0)})
 PILOT = r"""
 import logging, time, zipfile
 
-from sakshi.explain.common import MAIN_HEADS
-from sakshi.explain.workflow import audit
-from sakshi.compute.files import hash_file
+from maledis.explain.common import MAIN_HEADS
+from maledis.explain.workflow import audit
+from maledis.compute.files import hash_file
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s', force=True)
 run = ROOT / 'runs/classifier' / inventory['run_id']
@@ -128,7 +128,7 @@ def build() -> Path:
     notebook = nbformat.v4.new_notebook(
         cells=[
             nbformat.v4.new_markdown_cell(
-                "# SAKSHI WP3 · formal audit timing pilot\n\n"
+                "# MALEDIS WP3 · formal audit timing pilot\n\n"
                 "Private official-test images, frozen full seed 0, 2 faithfulness and 1 sanity post per head. "
                 "This pilot is not the formal 500/100-per-head result."
             ),
@@ -142,12 +142,12 @@ def build() -> Path:
         if cell.cell_type == "code":
             compile(cell.source, f"formal-xai-pilot-cell-{index}", "exec")
     nbformat.validate(notebook)
-    path = JOB / "sakshi-formal-xai-pilot.ipynb"
+    path = JOB / "maledis-formal-xai-pilot.ipynb"
     nbformat.write(notebook, path)
     image_digest = "9a6bcfda6d03b2cd9aa347ee8c1bae62043328ed0f4afe9bda014e4f8bbf9435"
     metadata = {
-        "id": "varun0636/sakshi-formal-xai-timing-pilot",
-        "title": "SAKSHI Formal XAI Timing Pilot",
+        "id": "imLLUSION/maledis-formal-xai-timing-pilot",
+        "title": "MALEDIS Formal XAI Timing Pilot",
         "code_file": path.name,
         "language": "python",
         "kernel_type": "notebook",
@@ -157,9 +157,9 @@ def build() -> Path:
         "enable_internet": True,
         "keywords": ["gpu"],
         "dataset_sources": [
-            "varun0636/sakshi-formal-xai-inputs-20261026",
-            "varun0636/sakshi-gpu-inputs-20261025",
-            "varun0636/sakshi-vlm-images-20261026",
+            "imLLUSION/maledis-formal-xai-inputs-20261026",
+            "imLLUSION/maledis-gpu-inputs-20261025",
+            "imLLUSION/maledis-vlm-images-20261026",
         ],
         "kernel_sources": [],
         "competition_sources": [],

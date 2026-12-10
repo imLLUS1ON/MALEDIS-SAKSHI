@@ -6,9 +6,9 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from sakshi import paths
-from sakshi.aggregate.workflow import AggregateConfig, run_aggregation
-from sakshi.generate.workflow import build_evaluation_plan
+from maledis import paths
+from maledis.aggregate.workflow import AggregateConfig, run_aggregation
+from maledis.generate.workflow import build_evaluation_plan
 
 EVENTS = ("hurricane_harvey", "hurricane_maria", "mexico_earthquake")
 
@@ -30,13 +30,13 @@ def build() -> Path:
     build_evaluation_plan(root, target)
     frozen = json.loads((paths.REPO / "runs/generation/evaluation_plan.json").read_text())
     captioned = json.loads(target.read_text())
+
     def key(item: dict) -> tuple[str, str, str]:
         return item["event"], item["window"], item["model_id"]
+
     if [key(item) for item in frozen["selected"]] != [key(item) for item in captioned["selected"]]:
         raise ValueError("captioned study changed the 53-window selection")
-    if [item["aggregate_sha256"] for item in frozen["selected"]] != [
-        item["aggregate_sha256"] for item in captioned["selected"]
-    ]:
+    if [item["aggregate_sha256"] for item in frozen["selected"]] != [item["aggregate_sha256"] for item in captioned["selected"]]:
         raise ValueError("captioned packets unexpectedly changed the frozen aggregate windows")
     print({"windows": len(captioned["selected"]), "plan": str(target)})
     return target

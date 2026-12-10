@@ -8,8 +8,8 @@ import zipfile
 from hashlib import sha256
 from pathlib import Path
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
+from maledis import paths
+from maledis.compute.files import hash_file
 
 EVENTS = ("hurricane_harvey", "hurricane_maria", "mexico_earthquake")
 
@@ -66,8 +66,8 @@ def prepare(output: Path) -> Path:
     (output / "dataset-metadata.json").write_text(
         json.dumps(
             {
-                "title": "SAKSHI WP5 ablation inputs 20261027",
-                "id": "varun0636/sakshi-wp5-ablation-inputs-20261027",
+                "title": "MALEDIS WP5 ablation inputs 20261027",
+                "id": "imLLUSION/maledis-wp5-ablation-inputs-20261027",
                 "licenses": [{"name": "unknown"}],
             },
             indent=2,

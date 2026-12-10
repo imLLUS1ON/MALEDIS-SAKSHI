@@ -14,7 +14,7 @@ def build(output: Path) -> Path:
     output.mkdir(parents=True, exist_ok=True)
     cells = [
         nbformat.v4.new_markdown_cell(
-            "# SAKSHI · Maria and Mexico evidence packets\n\n"
+            "# MALEDIS · Maria and Mexico evidence packets\n\n"
             "Private, selected-image input only. Hashes are verified before model loading. "
             "Each completed event is exported separately for recovery."
         ),
@@ -32,7 +32,7 @@ if len(base_candidates) != 1 or len(delta_candidates) != 1:
     raise RuntimeError(f'expected one mounted source bundle and one XAI inventory; found {base_candidates}, {delta_candidates}')
 BASE = base_candidates[0].parent
 DELTA = delta_candidates[0].parent
-ROOT = Path('/kaggle/working/sakshi/source')
+ROOT = Path('/kaggle/working/maledis/source')
 PROCESSED = ROOT / 'data/processed'
 inventory = json.loads((DELTA / 'inventory.json').read_text())
 for member in inventory['members']:
@@ -63,7 +63,7 @@ for relative in (
     if not source.is_file():
         raise FileNotFoundError(source)
     (PROCESSED / relative).symlink_to(source)
-os.environ['SAKSHI_PROCESSED_DIR'] = str(PROCESSED)
+os.environ['MALEDIS_PROCESSED_DIR'] = str(PROCESSED)
 os.environ['HF_HOME'] = '/kaggle/working/hf-cache'
 print({'selected_samples': inventory['selected_samples'], 'members': len(inventory['members']), 'root': str(ROOT)})"""
         ),
@@ -89,8 +89,8 @@ print({'torch': torch.__version__, 'gpu': torch.cuda.get_device_name(0)})"""
             """import logging
 import tarfile
 
-from sakshi.compute.files import hash_file
-from sakshi.explain.workflow import packets
+from maledis.compute.files import hash_file
+from maledis.explain.workflow import packets
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s', force=True)
 RUNS = {
@@ -123,12 +123,12 @@ for event, run_id in RUNS.items():
         cells=cells,
         metadata={"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}},
     )
-    name = "sakshi-xai-packets-maria-mexico"
+    name = "maledis-xai-packets-maria-mexico"
     notebook_path = output / f"{name}.ipynb"
     nbformat.write(notebook, notebook_path)
     metadata = {
-        "id": f"varun0636/{name}",
-        "title": "SAKSHI XAI Packets Maria Mexico",
+        "id": f"imLLUSION/{name}",
+        "title": "MALEDIS XAI Packets Maria Mexico",
         "code_file": notebook_path.name,
         "language": "python",
         "kernel_type": "notebook",
@@ -137,7 +137,7 @@ for event, run_id in RUNS.items():
         "enable_tpu": False,
         "enable_internet": True,
         "keywords": ["gpu"],
-        "dataset_sources": ["varun0636/sakshi-gpu-inputs-20261025", "varun0636/sakshi-xai-inputs-20261025"],
+        "dataset_sources": ["imLLUSION/maledis-gpu-inputs-20261025", "imLLUSION/maledis-xai-inputs-20261025"],
         "kernel_sources": [],
         "competition_sources": [],
         "model_sources": [],

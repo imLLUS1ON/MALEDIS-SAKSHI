@@ -11,18 +11,18 @@ import torch
 from PIL import Image
 from torch import nn
 
-from sakshi.data.features import ClipFeaturizer
-from sakshi.explain.common import Example
-from sakshi.explain.faithfulness import mask_patches, mask_text, ranking_curve
-from sakshi.explain.gradcam import LiveClipFeaturizer, crop_to_original, extract_regions, grad_cam, pool_live_tokens
-from sakshi.explain.ig import extract_spans, integrated_gradients, merge_subwords, word_groups
-from sakshi.explain.packets import make_packet, validate_packet
-from sakshi.explain.render import blur_faces, export_overlay
-from sakshi.explain.sanity import cascade, correlation
-from sakshi.explain.workflow import _request, select_rows, stratified_ids
-from sakshi.models.fusion import FusionClassifier, FusionConfig
-from sakshi.models.predict import finalize
-from sakshi.types import Explanation, HeadOutput, ImageRegion, ProvenanceResult, ProvStatus, TextSpan
+from maledis.data.features import ClipFeaturizer
+from maledis.explain.common import Example
+from maledis.explain.faithfulness import mask_patches, mask_text, ranking_curve
+from maledis.explain.gradcam import LiveClipFeaturizer, crop_to_original, extract_regions, grad_cam, pool_live_tokens
+from maledis.explain.ig import extract_spans, integrated_gradients, merge_subwords, word_groups
+from maledis.explain.packets import make_packet, validate_packet
+from maledis.explain.render import blur_faces, export_overlay
+from maledis.explain.sanity import cascade, correlation
+from maledis.explain.workflow import _request, select_rows, stratified_ids
+from maledis.models.fusion import FusionClassifier, FusionConfig
+from maledis.models.predict import finalize
+from maledis.types import Explanation, HeadOutput, ImageRegion, ProvenanceResult, ProvStatus, TextSpan
 
 
 class Tokenizer:

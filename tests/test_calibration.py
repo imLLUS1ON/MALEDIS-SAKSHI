@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 import torch
 
-from sakshi.models.calibration import apply_temperature, fit_abstention, fit_temperature
-from sakshi.models.losses import IGNORE
+from maledis.models.calibration import apply_temperature, fit_abstention, fit_temperature
+from maledis.models.losses import IGNORE
 
 
 def test_temperature_round_trip_improves_dev_nll():

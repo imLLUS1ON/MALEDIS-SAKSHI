@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from sakshi import atomic, paths
-from sakshi.aggregate.packets import load_packets
-from sakshi.compute.files import hash_file
-from sakshi.explain.captions import CaptionCache
-from sakshi.explain.packets import validate_packet
+from maledis import atomic, paths
+from maledis.aggregate.packets import load_packets
+from maledis.compute.files import hash_file
+from maledis.explain.captions import CaptionCache
+from maledis.explain.packets import validate_packet
 
 EVENTS = ("hurricane_harvey", "hurricane_maria", "mexico_earthquake")
 

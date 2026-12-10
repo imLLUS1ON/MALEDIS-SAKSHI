@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
-from sakshi import cli
-from sakshi.data import humaid
+from maledis import cli
+from maledis.data import humaid
 
 
 def test_normalise_text_strips_retweet_urls_mentions_and_mojibake():

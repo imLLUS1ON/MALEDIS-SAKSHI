@@ -1,4 +1,4 @@
-# Resolved defaults live in sakshi.generate.workflow. This file fixes research choices.
+# Resolved defaults live in maledis.generate.workflow. This file fixes research choices.
 mode: loeo
 llm:
   backend: ollama

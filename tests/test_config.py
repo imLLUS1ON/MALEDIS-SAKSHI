@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pytest
 
-from sakshi import config
+from maledis import config
 
 
 @dataclass(frozen=True)

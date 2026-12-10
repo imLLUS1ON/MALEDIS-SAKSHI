@@ -3,8 +3,8 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from sakshi import paths
-from sakshi.data import features
+from maledis import paths
+from maledis.data import features
 
 
 def test_clip_preprocessing_stays_pil_when_torchvision_is_installed(monkeypatch):

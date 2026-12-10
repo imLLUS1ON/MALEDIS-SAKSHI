@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageFilter
 
-from sakshi.data import phash
+from maledis.data import phash
 
 
 def _pattern(seed: int, size=(320, 240)) -> Image.Image:

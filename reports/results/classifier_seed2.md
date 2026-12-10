@@ -201,6 +201,6 @@ are recorded in this run's `metrics_dev.json`; B5 is reported separately in
 ## Reproduce
 
 ```bash
-sakshi-model evaluate --run runs/classifier/full-s2-20261204-225024
-sakshi-model report --run runs/classifier/full-s2-20261204-225024
+maledis-model evaluate --run runs/classifier/full-s2-20261204-225024
+maledis-model report --run runs/classifier/full-s2-20261204-225024
 ```

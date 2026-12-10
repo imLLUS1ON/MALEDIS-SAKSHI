@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sakshi.baselines.clip_zeroshot import CLASSES, PROMPTS, classify_embeddings
+from maledis.baselines.clip_zeroshot import CLASSES, PROMPTS, classify_embeddings
 
 
 def test_clip_zeroshot_prompt_coverage_and_hierarchical_predictions():

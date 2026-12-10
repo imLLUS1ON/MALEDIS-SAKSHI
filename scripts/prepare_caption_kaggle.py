@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
+from maledis import paths
+from maledis.compute.files import hash_file
 
 EVENTS = ("hurricane_harvey", "hurricane_maria", "mexico_earthquake")
 
@@ -52,8 +52,8 @@ def prepare(output: Path) -> Path:
     (output / "dataset-metadata.json").write_text(
         json.dumps(
             {
-                "title": "SAKSHI private WP5 caption images 20261027",
-                "id": "varun0636/sakshi-caption-images-20261027",
+                "title": "MALEDIS private WP5 caption images 20261027",
+                "id": "imLLUSION/maledis-caption-images-20261027",
                 "licenses": [{"name": "unknown"}],
             },
             indent=2,

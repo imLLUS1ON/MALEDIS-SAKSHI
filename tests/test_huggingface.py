@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from sakshi.data import crisismmd, humaid
+from maledis.data import crisismmd, humaid
 
 _TWEET = "905960092822003712"
 _IMAGE = f"{_TWEET}_0"

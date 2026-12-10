@@ -13,11 +13,11 @@ hash-checked, restored and merged into `reports/results/faithfulness.md`,
 
 ```sh
 python -m pip install -e '.[dev,ml,xai]'
-sakshi-explain packets --run runs/classifier/full-s0-20261024-062724 \
+maledis-explain packets --run runs/classifier/full-s0-20261024-062724 \
   --rows dev --limit 3 --device cpu --output runs/explain/my-check/packets.jsonl
-sakshi-explain faithfulness --run runs/classifier/full-s0-20261024-062724 \
+maledis-explain faithfulness --run runs/classifier/full-s0-20261024-062724 \
   --split dev --count 1 --device cpu --output runs/explain/my-check/faithfulness
-sakshi-explain sanity --run runs/classifier/full-s0-20261024-062724 \
+maledis-explain sanity --run runs/classifier/full-s0-20261024-062724 \
   --split dev --count 1 --device cpu --output runs/explain/my-check/sanity
 ```
 
@@ -29,14 +29,14 @@ Without `--output`, packets go to `data/processed/packets/<model_id>.jsonl`.
 Standalone commands compute one modality:
 
 ```sh
-sakshi-explain ig --run runs/classifier/full-s0-20261024-062724 \
+maledis-explain ig --run runs/classifier/full-s0-20261024-062724 \
   --rows dev --head informative --limit 1 --device cpu --output runs/explain/ig.jsonl
-sakshi-explain gradcam --run runs/classifier/full-s0-20261024-062724 \
+maledis-explain gradcam --run runs/classifier/full-s0-20261024-062724 \
   --rows dev --head severity --limit 1 --device cpu --overlays --output runs/explain/cam.jsonl
 ```
 
-The existing local pretrained weights are cached under `/private/tmp/sakshi_hf_cache`.
-To reuse them offline, set `HF_HOME=/private/tmp/sakshi_hf_cache` and
+The existing local pretrained weights are cached under `/private/tmp/maledis_hf_cache`.
+To reuse them offline, set `HF_HOME=/private/tmp/maledis_hf_cache` and
 `HF_HUB_OFFLINE=1` before starting Python. Both the classifier checkpoint and the
 pinned pretrained tokenizer/encoder files are needed by the current loader.
 
@@ -121,7 +121,7 @@ alignment, masks, coordinate mapping, privacy, protocol freeze and restoration.
 The private-data equivalence test is opt-in:
 
 ```sh
-HF_HOME=/private/tmp/sakshi_hf_cache HF_HUB_OFFLINE=1 SAKSHI_RUN_DATA_TESTS=1 \
+HF_HOME=/private/tmp/maledis_hf_cache HF_HUB_OFFLINE=1 MALEDIS_RUN_DATA_TESTS=1 \
   pytest -q tests/test_explain_data.py
 ```
 

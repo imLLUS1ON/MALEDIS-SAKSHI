@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
-from sakshi.eval import selectors
+from maledis import paths
+from maledis.compute.files import hash_file
+from maledis.eval import selectors
 
 
 def prepare(output: Path) -> Path:
@@ -19,7 +19,9 @@ def prepare(output: Path) -> Path:
         raise FileExistsError(f"choose an empty output directory: {output}")
     output.mkdir(parents=True, exist_ok=True)
     manifest = pd.read_parquet(paths.PROCESSED / "manifest.parquet")
-    selected = set().union(*(set(manifest.loc[selectors.official(manifest, head), "sample_id"].astype(str)) for head in selectors.HEAD_LABELS))
+    selected = set().union(
+        *(set(manifest.loc[selectors.official(manifest, head), "sample_id"].astype(str)) for head in selectors.HEAD_LABELS)
+    )
     rows = manifest.loc[manifest.sample_id.astype(str).isin(selected)].sort_values("sample_id")
     if len(rows) != len(selected) or not selected:
         raise ValueError("official B6 selector union is empty or not unique")
@@ -42,7 +44,11 @@ def prepare(output: Path) -> Path:
     (output / "inventory.json").write_text(json.dumps(inventory, indent=2) + "\n")
     (output / "dataset-metadata.json").write_text(
         json.dumps(
-            {"title": "SAKSHI private B6 images 20261026", "id": "varun0636/sakshi-vlm-images-20261026", "licenses": [{"name": "unknown"}]},
+            {
+                "title": "MALEDIS private B6 images 20261026",
+                "id": "imLLUSION/maledis-vlm-images-20261026",
+                "licenses": [{"name": "unknown"}],
+            },
             indent=2,
         )
         + "\n"

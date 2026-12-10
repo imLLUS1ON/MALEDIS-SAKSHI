@@ -7,9 +7,9 @@ import pytest
 import torch
 from torch import nn
 
-from sakshi.data import labels
-from sakshi.models.fusion import FusionClassifier, FusionConfig
-from sakshi.models.predict import Predictor
+from maledis.data import labels
+from maledis.models.fusion import FusionClassifier, FusionConfig
+from maledis.models.predict import Predictor
 
 
 class TinyEncoder(nn.Module):

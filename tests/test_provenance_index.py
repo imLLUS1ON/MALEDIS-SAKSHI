@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
-from sakshi.data.features import EMBED_FILE, INDEX_FILE, TOKENS_FILE
-from sakshi.provenance.index import ProvenanceIndex, build_index
-from sakshi.types import ProvStatus
+from maledis.data.features import EMBED_FILE, INDEX_FILE, TOKENS_FILE
+from maledis.provenance.index import ProvenanceIndex, build_index
+from maledis.types import ProvStatus
 
 
 class Scorer:

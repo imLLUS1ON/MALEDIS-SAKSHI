@@ -8,9 +8,9 @@ import zipfile
 from hashlib import sha256
 from pathlib import Path
 
-from sakshi import atomic, paths
-from sakshi.compute.files import hash_file
-from sakshi.generate.ablations import summarize
+from maledis import atomic, paths
+from maledis.compute.files import hash_file
+from maledis.generate.ablations import summarize
 
 REVISION = "b3546ea6b0346eb6f8d5d68b13c7dc6d0376b3d7"
 EVENTS = ("hurricane_harvey", "hurricane_maria", "mexico_earthquake")
@@ -20,7 +20,9 @@ def restore(archive: Path, staged: Path) -> Path:
     inventory = json.loads((staged / "inventory.json").read_text())
     with zipfile.ZipFile(archive) as source:
         if source.testzip() is not None or set(source.namelist()) != {
-            "results.json", "ablations_captioned.md", "completion.json"
+            "results.json",
+            "ablations_captioned.md",
+            "completion.json",
         }:
             raise ValueError("unexpected WP5 ablation export contents")
         result_bytes = source.read("results.json")

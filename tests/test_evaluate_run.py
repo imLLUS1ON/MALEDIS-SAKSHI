@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from sakshi.data import labels
-from sakshi.models.evaluate_run import evaluate_predictions
+from maledis.data import labels
+from maledis.models.evaluate_run import evaluate_predictions
 
 
 def test_official_evaluation_schema_and_gold_gated_severity():

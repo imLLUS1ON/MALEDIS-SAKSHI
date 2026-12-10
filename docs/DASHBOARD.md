@@ -6,7 +6,7 @@ and results. The workspaces use distinct page compositions and real
 post-volume timelines. A small Python HTTP server supplies precomputed
 artifacts and runs CPU inference only for live classification. The server binds to
 `127.0.0.1`, serves only packaged local assets, and never persists uploads. The earlier
-Streamlit view remains available with `sakshi-streamlit` as a functional fallback. This
+Streamlit view remains available with `maledis-streamlit` as a functional fallback. This
 presentation-layer change departs from the Streamlit stack specified in §12.1 of the
 design spec, while preserving the five workspaces and their acceptance behavior.
 
@@ -14,16 +14,16 @@ design spec, while preserving the five workspaces and their acceptance behavior.
 
 ```bash
 pip install -e ".[ml,xai,app]"
-HF_HUB_OFFLINE=1 sakshi-app
+HF_HUB_OFFLINE=1 maledis-app
 ```
 
 Set `HF_HOME` only if the pinned BERTweet and CLIP weights are cached outside the
 default Hugging Face cache. The classifier checkpoint is under `runs/classifier/`,
-separate from the pretrained encoder cache. `sakshi-app` launches the custom
+separate from the pretrained encoder cache. `maledis-app` launches the custom
 fieldroom at `http://127.0.0.1:8501`.
-Use `sakshi-app --port 8502` to choose another local port. The server validates actual
+Use `maledis-app --port 8502` to choose another local port. The server validates actual
 JPEG/PNG/WebP content, rejects files over 10 MB, and reduces the longest side to 1024
-pixels. `sakshi-streamlit` launches the original Streamlit implementation.
+pixels. `maledis-streamlit` launches the original Streamlit implementation.
 
 ## Interface behavior
 
@@ -74,7 +74,7 @@ root. Run:
 
 ```bash
 pytest -q tests/test_app.py
-ruff check src/sakshi/app tests/test_app.py
+ruff check src/maledis/app tests/test_app.py
 ```
 
 The custom fieldroom's briefing, five workspaces, and desktop/mobile layout were exercised

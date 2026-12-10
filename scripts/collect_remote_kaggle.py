@@ -8,15 +8,15 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sakshi import paths
+from maledis import paths
 
 CLI = paths.REPO / ".venv/bin/kaggle"
 OUTPUTS = paths.REPO / "runs/transfer/kaggle_outputs"
 JOBS = {
-    "b6-vlm": ("varun0636/sakshi-b6-vlm-zero-shot", None),
-    "sitrep-hf-harvey": ("varun0636/sakshi-sitrep-hf-harvey", "hurricane_harvey"),
-    "sitrep-hf-maria": ("varun0636/sakshi-sitrep-hf-maria", "hurricane_maria"),
-    "sitrep-hf-mexico": ("varun0636/sakshi-sitrep-hf-mexico", "mexico_earthquake"),
+    "b6-vlm": ("imLLUSION/maledis-b6-vlm-zero-shot", None),
+    "sitrep-hf-harvey": ("imLLUSION/maledis-sitrep-hf-harvey", "hurricane_harvey"),
+    "sitrep-hf-maria": ("imLLUSION/maledis-sitrep-hf-maria", "hurricane_maria"),
+    "sitrep-hf-mexico": ("imLLUSION/maledis-sitrep-hf-mexico", "mexico_earthquake"),
 }
 
 

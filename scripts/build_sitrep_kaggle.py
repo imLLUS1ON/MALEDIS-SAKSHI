@@ -9,8 +9,8 @@ import nbformat
 
 ROOT = Path(__file__).resolve().parents[1]
 JOBS = ROOT / "runs/transfer/kaggle_jobs"
-DATASET = "varun0636/sakshi-sitrep-inputs-20261026"
-CAPTIONED_DATASET = "varun0636/sakshi-sitrep-captioned-inputs-20261027"
+DATASET = "imLLUSION/maledis-sitrep-inputs-20261026"
+CAPTIONED_DATASET = "imLLUSION/maledis-sitrep-captioned-inputs-20261027"
 EVENTS = {
     "hurricane_harvey": "harvey",
     "hurricane_maria": "maria",
@@ -29,7 +29,7 @@ if len(matches) != 1:
     raise RuntimeError(f'expected one expanded private sitrep dataset, found {matches}')
 dataset = matches[0].parent
 inventory = json.loads(matches[0].read_text())
-SOURCE_ROOT = Path('/kaggle/working/sakshi')
+SOURCE_ROOT = Path('/kaggle/working/maledis')
 for group, names in (('source', inventory['source_files']), ('inputs', inventory['input_files'])):
     for relative, digest in names.items():
         path = Path(relative)
@@ -44,7 +44,7 @@ for group, names in (('source', inventory['source_files']), ('inputs', inventory
         target.write_bytes(content)
 if len(inventory['events']) != 3 or inventory['plan_windows'] != 53:
     raise RuntimeError('frozen WP5 event/window plan changed')
-os.environ['HF_HOME'] = '/kaggle/temp/sakshi_hf_cache'
+os.environ['HF_HOME'] = '/kaggle/temp/maledis_hf_cache'
 os.environ['TOKENIZERS_PARALLELISM'] = 'false'
 os.chdir(SOURCE_ROOT)
 print({'git_commit': inventory['git_commit'], 'event': EVENT, 'captioned': CAPTIONED, 'plan_windows': inventory['plan_windows']})
@@ -83,8 +83,8 @@ patterns = ['*.safetensors', '*.json', '*.model', 'merges.txt']
 qwen = snapshot_download(QWEN_ID, revision=QWEN_REV, allow_patterns=patterns)
 nli = snapshot_download(NLI_ID, revision=NLI_REV, allow_patterns=patterns)
 
-from sakshi.config import load
-from sakshi.generate.workflow import GenerateConfig, run_sitreps
+from maledis.config import load
+from maledis.generate.workflow import GenerateConfig, run_sitreps
 
 base = load(SOURCE_ROOT / 'configs/generation/sitrep.yaml', GenerateConfig)
 aggregate_root = 'aggregate_captioned' if CAPTIONED else 'aggregate'
@@ -116,7 +116,7 @@ completion = run_sitreps(config)
 print({'completion': str(completion), 'event': EVENT})
 
 import zipfile
-from sakshi.compute.files import hash_file
+from maledis.compute.files import hash_file
 
 export = Path('/kaggle/working') / f'sitrep-hf{study_suffix}-{EVENT}.zip'
 with zipfile.ZipFile(export, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
@@ -140,7 +140,7 @@ def build(*, captioned: bool = False) -> list[Path]:
         )
         notebook.cells = [
             nbformat.v4.new_markdown_cell(
-                f"# SAKSHI WP5 · {event}\n\nPrivate, pinned Qwen2.5-7B and DeBERTa generation on the frozen 53-window plan. "
+                f"# MALEDIS WP5 · {event}\n\nPrivate, pinned Qwen2.5-7B and DeBERTa generation on the frozen 53-window plan. "
                 "Default NLI thresholds are uncalibrated until human review."
             ),
             nbformat.v4.new_code_cell(f"EVENT = {event!r}\nCAPTIONED = {captioned!r}\n" + SETUP),
@@ -151,11 +151,11 @@ def build(*, captioned: bool = False) -> list[Path]:
             if cell.cell_type == "code":
                 compile(cell.source, f"sitrep-{short}-cell-{index}", "exec")
         nbformat.validate(notebook)
-        path = job / f"sakshi-sitrep-hf{suffix}-{short}.ipynb"
+        path = job / f"maledis-sitrep-hf{suffix}-{short}.ipynb"
         nbformat.write(notebook, path)
         metadata = {
-            "id": f"varun0636/sakshi-sitrep-hf{suffix}-{short}",
-            "title": f"sakshi-sitrep-hf{suffix}-{short}",
+            "id": f"imLLUSION/maledis-sitrep-hf{suffix}-{short}",
+            "title": f"maledis-sitrep-hf{suffix}-{short}",
             "code_file": path.name,
             "language": "python",
             "kernel_type": "notebook",

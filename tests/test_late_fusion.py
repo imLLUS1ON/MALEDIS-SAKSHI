@@ -2,9 +2,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sakshi.baselines.late_fusion import fit_weights, fuse_predictions
-from sakshi.data import labels
-from sakshi.models.fusion import HUMANITARIAN_CONDITIONAL
+from maledis.baselines.late_fusion import fit_weights, fuse_predictions
+from maledis.data import labels
+from maledis.models.fusion import HUMANITARIAN_CONDITIONAL
 
 
 def predictions(modality, ids, informative, conditional):

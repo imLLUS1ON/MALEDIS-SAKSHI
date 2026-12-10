@@ -7,9 +7,9 @@ import json
 import pandas as pd
 from render_experiments_report import effect, frozen_run
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
-from sakshi.models.comparison import TASKS
+from maledis import paths
+from maledis.compute.files import hash_file
+from maledis.models.comparison import TASKS
 
 
 def b3_run(seed: int) -> tuple | None:

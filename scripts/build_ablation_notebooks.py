@@ -9,7 +9,7 @@ from pathlib import Path
 import nbformat
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATE = ROOT / "runs/transfer/kaggle_jobs/seed2/sakshi-classifier-seed-2.ipynb"
+TEMPLATE = ROOT / "runs/transfer/kaggle_jobs/seed2/maledis-classifier-seed-2.ipynb"
 JOBS = ROOT / "runs/transfer/kaggle_jobs"
 VARIANTS = {
     "a1": ("a1_no_cross_attention", "model", "cross_attention_layers", 0),
@@ -28,8 +28,8 @@ def build() -> list[Path]:
                 if cell.cell_type == "markdown":
                     cell.pop("outputs", None)
                     cell.pop("execution_count", None)
-            slug = f"sakshi-{name}-seed-{seed}"
-            notebook.cells[0].source = f"# SAKSHI {name.upper()} · seed {seed}\n\nFrozen standard-split ablation."
+            slug = f"maledis-{name}-seed-{seed}"
+            notebook.cells[0].source = f"# MALEDIS {name.upper()} · seed {seed}\n\nFrozen standard-split ablation."
             parameter = notebook.cells[2].source
             parameter = parameter.replace("SEED = 2", f"SEED = {seed}")
             parameter = parameter.replace("FINAL_EVALUATION = False", "FINAL_EVALUATION = True")
@@ -57,10 +57,10 @@ def build() -> list[Path]:
             metadata = json.loads((TEMPLATE.parent / "kernel-metadata.json").read_text())
             metadata.update(
                 {
-                    "id": f"varun0636/{slug}",
-                    "title": f"SAKSHI {name.upper()} Seed {seed}",
+                    "id": f"imLLUSION/{slug}",
+                    "title": f"MALEDIS {name.upper()} Seed {seed}",
                     "code_file": path.name,
-                    "dataset_sources": ["varun0636/sakshi-gpu-inputs-20261025"],
+                    "dataset_sources": ["imLLUSION/maledis-gpu-inputs-20261025"],
                 }
             )
             (job / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")

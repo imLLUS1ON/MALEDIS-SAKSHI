@@ -9,13 +9,13 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sakshi import paths
+from maledis import paths
 
 CLI = paths.REPO / ".venv/bin/kaggle"
 OUTPUTS = paths.REPO / "runs/transfer/kaggle_outputs"
 KINDS = ("faithfulness", "sanity")
 HEADS = ("informative", "humanitarian", "severity", "disaster_type")
-JOBS = {(kind, head): f"sakshi-formal-xai-{kind}-{head.replace('_', '-')}" for kind in KINDS for head in HEADS}
+JOBS = {(kind, head): f"maledis-formal-xai-{kind}-{head.replace('_', '-')}" for kind in KINDS for head in HEADS}
 
 
 def log(message: str) -> None:
@@ -31,7 +31,7 @@ def command(args: list[str | Path], *, timeout: int = 300) -> str:
 
 def status(slug: str) -> str:
     try:
-        output = command([CLI, "kernels", "status", f"varun0636/{slug}"], timeout=30)
+        output = command([CLI, "kernels", "status", f"imLLUSION/{slug}"], timeout=30)
     except RuntimeError as exc:
         if "Permission 'kernels.get' was denied" in str(exc):
             return "NOT_SUBMITTED"
@@ -48,7 +48,7 @@ def collect(kind: str, head: str, slug: str) -> Path:
     target = OUTPUTS / slug
     target.mkdir(parents=True, exist_ok=True)
     filename = f"formal-xai-{kind}-{head}.zip"
-    command([CLI, "kernels", "output", f"varun0636/{slug}", "-p", target, "--file-pattern", rf"{re.escape(filename)}$", "-q"])
+    command([CLI, "kernels", "output", f"imLLUSION/{slug}", "-p", target, "--file-pattern", rf"{re.escape(filename)}$", "-q"])
     matches = list(target.rglob(filename))
     if len(matches) != 1:
         raise ValueError(f"expected one {filename} in Kaggle output, found {len(matches)}")

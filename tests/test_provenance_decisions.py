@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from sakshi.provenance.detect import IndexImage, QueryImage, decide, match, visible
-from sakshi.types import ProvStatus
+from maledis.provenance.detect import IndexImage, QueryImage, decide, match, visible
+from maledis.types import ProvStatus
 
 T0 = datetime(2017, 9, 1, tzinfo=timezone.utc)
 ONSET = datetime(2017, 9, 20, tzinfo=timezone.utc)

@@ -1,2 +1,2 @@
-# Defaults live in sakshi.models.train.TrainConfig and FusionConfig.
+# Defaults live in maledis.models.train.TrainConfig and FusionConfig.
 name: full

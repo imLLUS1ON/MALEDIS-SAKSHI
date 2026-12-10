@@ -12,9 +12,9 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from sakshi.app.privacy import blur_faces, decode_upload, display_text, escaped, presentation_image
+from maledis.app.privacy import blur_faces, decode_upload, display_text, escaped, presentation_image
 
-SCRIPT = Path(__file__).resolve().parents[1] / "src" / "sakshi" / "app" / "streamlit_app.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "src" / "maledis" / "app" / "streamlit_app.py"
 
 
 def test_post_text_and_rendered_markup_never_expose_handles_or_links():
@@ -62,7 +62,7 @@ def test_presentation_mode_blurs_synthetic_face_and_uses_required_detector_setti
 
 
 def test_review_decisions_are_append_only_and_local(tmp_path):
-    from sakshi.app.streamlit_app import _decisions, _save_decision
+    from maledis.app.streamlit_app import _decisions, _save_decision
 
     path = tmp_path / "runs" / "review" / "decisions.jsonl"
     _save_decision(path, "private:sample", "confirm", "uncertain origin")
@@ -76,7 +76,7 @@ def test_review_decisions_are_append_only_and_local(tmp_path):
 def test_all_pages_start_when_artifacts_are_absent(tmp_path, monkeypatch):
     from streamlit.testing.v1 import AppTest
 
-    monkeypatch.setenv("SAKSHI_APP_ROOT", str(tmp_path))
+    monkeypatch.setenv("MALEDIS_APP_ROOT", str(tmp_path))
     pages = ["01  Classify a post", "02  Event replay", "03  Situation report", "04  Review queue", "05  Results"]
     for page in pages:
         app = AppTest.from_file(SCRIPT, default_timeout=30).run()
@@ -90,7 +90,7 @@ def test_all_pages_start_when_artifacts_are_absent(tmp_path, monkeypatch):
 def test_existing_replay_and_review_pages_render_without_private_handles(monkeypatch):
     from streamlit.testing.v1 import AppTest
 
-    monkeypatch.delenv("SAKSHI_APP_ROOT", raising=False)
+    monkeypatch.delenv("MALEDIS_APP_ROOT", raising=False)
     for page in ("02  Event replay", "04  Review queue"):
         app = AppTest.from_file(SCRIPT, default_timeout=30).run()
         app.radio[0].set_value(page).run()
@@ -125,7 +125,7 @@ def test_completed_sitrep_renders_claims_citations_and_rejected_gates(tmp_path, 
         ],
     }
     (directory / "20170920T000000Z.json").write_text(json.dumps(report))
-    monkeypatch.setenv("SAKSHI_APP_ROOT", str(tmp_path))
+    monkeypatch.setenv("MALEDIS_APP_ROOT", str(tmp_path))
     app = AppTest.from_file(SCRIPT, default_timeout=30).run()
     app.radio[0].set_value("03  Situation report").run()
     assert not app.exception
@@ -136,7 +136,7 @@ def test_completed_sitrep_renders_claims_citations_and_rejected_gates(tmp_path, 
 
 
 def test_fieldroom_starts_with_no_artifacts(tmp_path, monkeypatch):
-    from sakshi.app import web_server
+    from maledis.app import web_server
 
     monkeypatch.setattr(web_server, "ROOT", tmp_path)
     monkeypatch.setattr(web_server, "_aggregates", lambda: {})
@@ -152,7 +152,7 @@ def test_fieldroom_starts_with_no_artifacts(tmp_path, monkeypatch):
 def test_fieldroom_results_show_figures_for_selected_report(tmp_path, monkeypatch):
     from PIL import Image
 
-    from sakshi.app import web_server
+    from maledis.app import web_server
 
     reports = tmp_path / "reports" / "results"
     figures = tmp_path / "reports" / "figures"
@@ -174,7 +174,7 @@ def test_fieldroom_results_show_figures_for_selected_report(tmp_path, monkeypatc
 
 
 def test_fieldroom_review_uses_opaque_token_and_sanitized_text(tmp_path, monkeypatch):
-    from sakshi.app import web_server
+    from maledis.app import web_server
 
     monkeypatch.setattr(web_server, "ROOT", tmp_path)
     monkeypatch.setattr(
@@ -198,7 +198,7 @@ def test_fieldroom_review_uses_opaque_token_and_sanitized_text(tmp_path, monkeyp
 
 
 def test_review_preview_prefers_context_and_never_renders_nan(tmp_path, monkeypatch):
-    from sakshi.app import web_server
+    from maledis.app import web_server
 
     monkeypatch.setattr(web_server, "ROOT", tmp_path)
     monkeypatch.setattr(
@@ -228,7 +228,7 @@ def test_review_preview_prefers_context_and_never_renders_nan(tmp_path, monkeypa
 
 
 def test_presentation_chart_reads_frozen_three_seed_report():
-    from sakshi.app import web_server
+    from maledis.app import web_server
 
     assert web_server._headline_metrics() == [
         {"label": "Informativeness", "value": 0.918},
@@ -239,7 +239,7 @@ def test_presentation_chart_reads_frozen_three_seed_report():
 
 
 def test_featured_case_requires_the_frozen_review_pending_pair(monkeypatch):
-    from sakshi.app import web_server
+    from maledis.app import web_server
 
     row = pd.DataFrame(
         [

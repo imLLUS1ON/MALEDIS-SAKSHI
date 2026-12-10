@@ -5,8 +5,8 @@ import json
 import pandas as pd
 import pytest
 
-from sakshi.app import data
-from sakshi.app import web_server as web
+from maledis.app import data
+from maledis.app import web_server as web
 
 
 def test_local_queue_decisions_roundtrip_and_validation(tmp_path, monkeypatch):

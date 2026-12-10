@@ -9,8 +9,8 @@ import subprocess
 import zipfile
 from pathlib import Path
 
-from sakshi.compute.bundle import source_files
-from sakshi.compute.files import hash_file
+from maledis.compute.bundle import source_files
+from maledis.compute.files import hash_file
 
 
 def prepare(source_root: Path, output: Path) -> Path:
@@ -25,9 +25,7 @@ def prepare(source_root: Path, output: Path) -> Path:
         destination = output / "source" / source.relative_to(source_root)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
-    (output / "source/source_provenance.json").write_text(
-        json.dumps({"git_commit": commit, "git_dirty": False}, indent=2) + "\n"
-    )
+    (output / "source/source_provenance.json").write_text(json.dumps({"git_commit": commit, "git_dirty": False}, indent=2) + "\n")
     members = [
         {"path": path.relative_to(output).as_posix(), "bytes": path.stat().st_size, "sha256": hash_file(path)}
         for path in sorted((output / "source").rglob("*"))
@@ -52,8 +50,8 @@ def prepare(source_root: Path, output: Path) -> Path:
     (output / "dataset-metadata.json").write_text(
         json.dumps(
             {
-                "title": "SAKSHI private experiment code 20261026",
-                "id": "varun0636/sakshi-experiment-code-20261026",
+                "title": "MALEDIS private experiment code 20261026",
+                "id": "imLLUSION/maledis-experiment-code-20261026",
                 "licenses": [{"name": "unknown"}],
             },
             indent=2,

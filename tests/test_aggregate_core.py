@@ -3,7 +3,7 @@ from dataclasses import replace
 import pandas as pd
 import pytest
 
-from sakshi.aggregate.core import Tweet, evidence_groups, priority, rollup_samples, select_posts
+from maledis.aggregate.core import Tweet, evidence_groups, priority, rollup_samples, select_posts
 
 
 def example_tweet(tweet_id, **changes):

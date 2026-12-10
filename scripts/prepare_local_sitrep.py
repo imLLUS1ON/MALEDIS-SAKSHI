@@ -15,16 +15,16 @@ from hashlib import sha256
 
 import pandas as pd
 
-from sakshi import atomic, paths
-from sakshi.aggregate.workflow import AggregateConfig, run_aggregation
-from sakshi.app.data import classifier_run
-from sakshi.data.events import EVENTS
-from sakshi.explain.packets import validate_packet
-from sakshi.generate.verify import DebertaNLI
-from sakshi.generate.workflow import GenerateConfig, run_sitreps
-from sakshi.models.predict import Predictor
-from sakshi.provenance.index import ProvenanceIndex, build_index
-from sakshi.text import clean_for_display
+from maledis import atomic, paths
+from maledis.aggregate.workflow import AggregateConfig, run_aggregation
+from maledis.app.data import classifier_run
+from maledis.data.events import EVENTS
+from maledis.explain.packets import validate_packet
+from maledis.generate.verify import DebertaNLI
+from maledis.generate.workflow import GenerateConfig, run_sitreps
+from maledis.models.predict import Predictor
+from maledis.provenance.index import ProvenanceIndex, build_index
+from maledis.text import clean_for_display
 
 log = logging.getLogger(__name__)
 

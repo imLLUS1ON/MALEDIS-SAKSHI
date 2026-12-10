@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from sakshi import atomic
+from maledis import atomic
 
 
 def test_failed_replacement_preserves_existing_file(tmp_path):

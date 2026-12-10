@@ -9,8 +9,8 @@ import zipfile
 from hashlib import sha256
 from pathlib import Path
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
+from maledis import paths
+from maledis.compute.files import hash_file
 
 RUN_ID = "full-s0-20261024-062724"
 RUN_FILES = (
@@ -40,7 +40,7 @@ def prepare(output: Path) -> Path:
         subprocess.run(["git", "archive", "--format=zip", "HEAD"], cwd=paths.REPO, stdout=stream, check=True)
     with zipfile.ZipFile(source) as archive:
         source_files = {name: sha256(archive.read(name)).hexdigest() for name in archive.namelist() if not name.endswith("/")}
-    if not source_files or "src/sakshi/explain/workflow.py" not in source_files:
+    if not source_files or "src/maledis/explain/workflow.py" not in source_files:
         raise ValueError("source archive lacks the WP3 implementation")
     run = paths.REPO / "runs/classifier" / RUN_ID
     marker = json.loads((run / "evaluation_complete.json").read_text())
@@ -63,8 +63,8 @@ def prepare(output: Path) -> Path:
     (output / "dataset-metadata.json").write_text(
         json.dumps(
             {
-                "title": "SAKSHI private formal XAI inputs 20261026",
-                "id": "varun0636/sakshi-formal-xai-inputs-20261026",
+                "title": "MALEDIS private formal XAI inputs 20261026",
+                "id": "imLLUSION/maledis-formal-xai-inputs-20261026",
                 "licenses": [{"name": "unknown"}],
             },
             indent=2,

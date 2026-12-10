@@ -11,23 +11,32 @@ from pathlib import Path, PurePosixPath
 
 import pandas as pd
 
-from sakshi import paths
-from sakshi.aggregate.packets import load_packets, validate_selected
-from sakshi.compute.files import hash_file
+from maledis import paths
+from maledis.aggregate.packets import load_packets, validate_selected
+from maledis.compute.files import hash_file
 
 EVENTS = {
     "hurricane_maria": "full-s0-loeo_hurricane_maria-20261025-145019",
     "mexico_earthquake": "full-s0-loeo_mexico_earthquake-20261025-150334",
 }
-SLUG = "varun0636/sakshi-xai-packets-maria-mexico"
+SLUG = "imLLUSION/maledis-xai-packets-maria-mexico"
 OUTPUTS = paths.REPO / "runs/transfer/kaggle_outputs/xai-packets-final"
 
 
 def download() -> Path:
     OUTPUTS.mkdir(parents=True, exist_ok=True)
     command = [
-        str(paths.REPO / ".venv/bin/kaggle"), "kernels", "output", SLUG,
-        "-p", str(OUTPUTS), "--file-pattern", r"\.tar\.gz$|export\.json$", "--page-size", "200", "-q",
+        str(paths.REPO / ".venv/bin/kaggle"),
+        "kernels",
+        "output",
+        SLUG,
+        "-p",
+        str(OUTPUTS),
+        "--file-pattern",
+        r"\.tar\.gz$|export\.json$",
+        "--page-size",
+        "200",
+        "-q",
     ]
     subprocess.run(command, cwd=paths.REPO, check=True, timeout=600)
     exports = list(OUTPUTS.rglob("export.json"))
@@ -97,7 +106,7 @@ def restore() -> list[Path]:
     if set(manifest) != set(EVENTS):
         raise ValueError(f"XAI export events differ: {sorted(manifest)}")
     restored = []
-    with tempfile.TemporaryDirectory(prefix="sakshi-xai-", dir=paths.REPO / "runs/transfer") as temporary:
+    with tempfile.TemporaryDirectory(prefix="maledis-xai-", dir=paths.REPO / "runs/transfer") as temporary:
         for event, record in manifest.items():
             model_id = f"full-s0-loeo_{event}"
             if record["archive"] != f"{model_id}.tar.gz":

@@ -1,6 +1,6 @@
 """The caption ablation changes G3 on saved sentences without changing other gates."""
 
-from sakshi.generate.ablations import evaluate_window, summarize
+from maledis.generate.ablations import evaluate_window, summarize
 
 
 class TextOnlyScorer:
@@ -17,9 +17,7 @@ def test_text_only_g3_keeps_other_saved_gates_fixed():
         "event": "hurricane_harvey",
         "window": {"start": "2017-08-27T00:00:00Z"},
         "input": {"pids": {"P1": "post-1"}},
-        "sentences": [
-            {"round": 0, "text": "Floodwater covers the road.", "citations": ["P1"], "gates": gates, "accepted": True}
-        ],
+        "sentences": [{"round": 0, "text": "Floodwater covers the road.", "citations": ["P1"], "gates": gates, "accepted": True}],
     }
     packet = {"post-1": {"image_caption": {"text": "A flooded road."}}}
     result = evaluate_window(report, packet, TextOnlyScorer())

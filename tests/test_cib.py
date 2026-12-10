@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from sakshi.data import cib
+from maledis.data import cib
 
 _HARVEY_TWEET = "905960092822003712"  # 2017-09-08
 _DMD = "data/multimodal-deep-learning-disaster-response-mouzannar/multimodal"

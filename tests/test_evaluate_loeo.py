@@ -9,12 +9,12 @@ import pandas as pd
 import pytest
 import yaml
 
-from sakshi import paths
-from sakshi.data import labels
-from sakshi.data.features import EMBED_FILE, INDEX_FILE, TOKENS_FILE
-from sakshi.models.evaluate_loeo import evaluate_loeo_predictions, evaluate_loeo_run
-from sakshi.models.predict import Predictor
-from sakshi.models.train import TrainConfig
+from maledis import paths
+from maledis.data import labels
+from maledis.data.features import EMBED_FILE, INDEX_FILE, TOKENS_FILE
+from maledis.models.evaluate_loeo import evaluate_loeo_predictions, evaluate_loeo_run
+from maledis.models.predict import Predictor
+from maledis.models.train import TrainConfig
 
 
 def _tables() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -75,9 +75,7 @@ def test_text_only_loeo_reports_only_supported_heads():
     manifest, predictions = _tables()
     predictions = predictions.drop(columns=[name for name in predictions if name.startswith("p_severity__")])
     predictions["severity_label"] = None
-    result = evaluate_loeo_predictions(
-        manifest, predictions, event="hurricane_harvey", bootstrap=2, modality="text"
-    )
+    result = evaluate_loeo_predictions(manifest, predictions, event="hurricane_harvey", bootstrap=2, modality="text")
     assert result["modality"] == "text"
     assert set(result["heads"]) == {"informative", "humanitarian"}
 

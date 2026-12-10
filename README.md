@@ -1,10 +1,10 @@
-![SAKSHI — Evidence with context](docs/assets/readme-cover.svg)
+![MALEDIS — Evidence with context](docs/assets/readme-cover.svg)
 
-# SAKSHI
+# MALEDIS
 
-**A disaster post needs more than a label.** Its image may have appeared earlier; its caption may be misleading; a polished report sentence may lack support. SAKSHI brings the prediction, dated image history, model explanation, and cited report checks into one local fieldroom so a person can inspect the evidence.
+**A disaster post needs more than a label.** Its image may have appeared earlier; its caption may be misleading; a polished report sentence may lack support. MALEDIS brings the prediction, dated image history, model explanation, and cited report checks into one local fieldroom so a person can inspect the evidence.
 
-![The SAKSHI fieldroom showing a claim that passed and one that was stopped](docs/assets/fieldroom-briefing.jpg)
+![The MALEDIS fieldroom showing a claim that passed and one that was stopped](docs/assets/fieldroom-briefing.jpg)
 
 *A saved Maria report window: one cited claim passed the automatic checks; an unsupported number claim was stopped.*
 
@@ -15,22 +15,22 @@ On the **prepared research laptop**, from this repository's root:
 **Linux / macOS (bash):**
 ```bash
 HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 \
-  .venv/bin/sakshi-app --port 8501
+  .venv/bin/maledis-app --port 8501
 ```
 
 **Windows (PowerShell):**
 ```powershell
 $env:HF_HUB_OFFLINE="1"; $env:OMP_NUM_THREADS="2"; $env:MKL_NUM_THREADS="2"; $env:OPENBLAS_NUM_THREADS="2"
-.venv\Scripts\sakshi-app --port 8501
+.venv\Scripts\maledis-app --port 8501
 ```
 
-Open **http://127.0.0.1:8501**. Keep the terminal open; press **Ctrl+C** to stop. The first live prediction loads cached weights and may take longer. Use `--port 8502` if the port is occupied. The fieldroom is the primary app; `.venv/bin/sakshi-streamlit` (Windows: `.venv\Scripts\sakshi-streamlit`) remains a functional fallback. See the [dashboard & demo guide](docs/DASHBOARD.md) for the four-scene **Present** briefing and five workspaces.
+Open **http://127.0.0.1:8501**. Keep the terminal open; press **Ctrl+C** to stop. The first live prediction loads cached weights and may take longer. Use `--port 8502` if the port is occupied. The fieldroom is the primary app; `.venv/bin/maledis-streamlit` (Windows: `.venv\Scripts\maledis-streamlit`) remains a functional fallback. See the [dashboard & demo guide](docs/DASHBOARD.md) for the four-scene **Present** briefing and five workspaces.
 
 The prepared laptop has research data, trained checkpoints, and model caches that are intentionally absent from Git. A fresh clone needs the setup described [below](#reproduce-from-a-fresh-clone).
 
-## Why SAKSHI? (What's novel vs. typical projects)
+## Why MALEDIS? (What's novel vs. typical projects)
 
-Most crisis social-media projects stop at training a classifier to report *what a post says*. The multimodal classifier backbone here (`BERTweet-base` + frozen `CLIP ViT-B/16` + cross-attention) is **standard, not claimed as novel**. SAKSHI's two core contributions are:
+Most crisis social-media projects stop at training a classifier to report *what a post says*. The multimodal classifier backbone here (`BERTweet-base` + frozen `CLIP ViT-B/16` + cross-attention) is **standard, not claimed as novel**. MALEDIS's two core contributions are:
 
 1. **Date-aware temporal provenance checking** — a dated-event decision rule over two-tier visual retrieval (pHash + CLIP) that separates *recycled* imagery from earlier disasters, same-event reposts, concurrent cross-event sharing, and shared templates (forecast maps, logos). Posts flagged as recycled or template matches are blocked from supporting report claims.
 2. **Machine-verified situation reports (sitreps)** — every LLM-generated sentence must pass five automatic gates (citation, provenance, DeBERTa NLI entailment, label consistency, and code-verified numbers). Rejected sentences remain visible rather than being silently dropped.
@@ -80,7 +80,7 @@ Damage severity is the weak head (DMD: **0.432 ± 0.006**; gold-gated CrisisMMD,
 
 The [provenance benchmark](reports/provenance/benchmark.md) measured **0.606 precision / 0.694 recall** on 432 transformed, closed-world cases; screenshot recall was only **0.069**. If the source image is absent from the archive, “no match” cannot establish novelty. The [generation study](reports/generation/caption_comparison.md) compared 53 saved windows: captioned outputs passed automatic checks at **0.895**, versus **0.910** without captions. Those rates are **not human-rated factual accuracy**.
 
-SAKSHI is a **minor-project research prototype**, not an emergency alert service. Independent human provenance and claim review, NLI threshold calibration, and full local LLM acceptance remain open. The [build log](docs/BUILD_LOG.md) records the work and its limits.
+MALEDIS is a **minor-project research prototype**, not an emergency alert service. Independent human provenance and claim review, NLI threshold calibration, and full local LLM acceptance remain open. The [build log](docs/BUILD_LOG.md) records the work and its limits.
 
 ## Models, data and compute
 
@@ -91,7 +91,7 @@ SAKSHI is a **minor-project research prototype**, not an emergency alert service
 | Text encoder | `vinai/bertweet-base` (pinned revision) | Fine-tuned tweet text backbone |
 | Image encoder | `openai/clip-vit-base-patch16` | Frozen visual backbone; features pre-computed and cached |
 | Fusion classifier | 2-layer cross-attention (`d_model=512`, 8 heads) + modality gate + 4 task heads | Multi-task multimodal classification with focal loss, temperature scaling, and abstention |
-| Image provenance | Perceptual hash (pHash) + CLIP nearest-neighbour search | Two-tier visual retrieval paired with SAKSHI's dated-event (temporal) decision rule |
+| Image provenance | Perceptual hash (pHash) + CLIP nearest-neighbour search | Two-tier visual retrieval paired with MALEDIS's dated-event (temporal) decision rule |
 | Explanations | Integrated Gradients (text) + Grad-CAM (image) | On-demand word and image region attributions |
 | Post clustering | `sentence-transformers/all-MiniLM-L6-v2` | Clustering posts during event-window aggregation |
 | Report writer (LLM) | Qwen2.5-7B-Instruct (`qwen2.5:7b-instruct` via Ollama locally; `Qwen/Qwen2.5-7B-Instruct` on hosted runs) | Situation-report generation from evidence packets |
@@ -126,8 +126,8 @@ Python **3.10+** is required. Source datasets, pretrained weights, trained check
 python3 -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev,ml,xai,aggregate,app]"
-sakshi-data download-hf # CrisisMMD and HumAID from the pinned QCRI Hugging Face exports
-sakshi-data prepare     # manifests, features, deduplication, splits
+maledis-data download-hf # CrisisMMD and HumAID from the pinned QCRI Hugging Face exports
+maledis-data prepare     # manifests, features, deduplication, splits
 pytest -q
 ```
 
@@ -145,30 +145,30 @@ The code and standard tests run from a fresh clone; reproducing the full dashboa
 <summary><strong>Core research commands</strong></summary>
 
 ```bash
-sakshi-model train --config configs/classifier/full.yaml --seed 0
-sakshi-model evaluate --run runs/classifier/your-run-id
-sakshi-model report --run runs/classifier/your-run-id
-sakshi-provenance build-index
-sakshi-provenance replay --event all
-sakshi-provenance benchmark --config configs/provenance/benchmark.yaml
+maledis-model train --config configs/classifier/full.yaml --seed 0
+maledis-model evaluate --run runs/classifier/your-run-id
+maledis-model report --run runs/classifier/your-run-id
+maledis-provenance build-index
+maledis-provenance replay --event all
+maledis-provenance benchmark --config configs/provenance/benchmark.yaml
 ```
 
-Research methods and acceptance criteria are in the [design specification](SAKSHI_design_spec_v2.md).
+Research methods and acceptance criteria are in the [design specification](MALEDIS_design_spec_v2.md).
 
 </details>
 
 ## Team setup & live demo handoff
 
-Trained weights, raw datasets, and local demo folders are intentionally git-ignored (`/runs/`, `/data/`, `/weights_drop/`, `/disaster_examples/`). To set up a teammate's laptop for live demonstrations **without retraining on Kaggle**, use the two-path setup CLI (`sakshi-setup` or standalone `python scripts/setup_sakshi.py`).
+Trained weights, raw datasets, and local demo folders are intentionally git-ignored (`/runs/`, `/data/`, `/weights_drop/`, `/disaster_examples/`). To set up a teammate's laptop for live demonstrations **without retraining on Kaggle**, use the two-path setup CLI (`maledis-setup` or standalone `python scripts/setup_maledis.py`).
 
 ### 1. On the trained laptop — export the fast demo pack (~656 MB)
 
 Package the frozen Seed 0 checkpoint plus lightweight retrieval embeddings, provenance replays, and verified sitreps (zero raw images; excludes the 2.6 GB training token cache):
 
 ```bash
-sakshi-setup export-handoff --output weights_drop
+maledis-setup export-handoff --output weights_drop
 # Or without installing the entry point:
-python scripts/setup_sakshi.py export-handoff --output weights_drop
+python scripts/setup_maledis.py export-handoff --output weights_drop
 ```
 
 Share the generated `weights_drop/` folder privately with your teammate (USB drive or private Drive/LAN). Every file is SHA256-checksummed in `weights_drop/handoff_manifest.json`.
@@ -184,15 +184,15 @@ Share the generated `weights_drop/` folder privately with your teammate (USB dri
 2. Copy the shared `weights_drop/` folder into the repository root.
 3. Run the interactive two-path setup wizard:
    ```bash
-   sakshi-setup
-   # Or: python scripts/setup_sakshi.py
+   maledis-setup
+   # Or: python scripts/setup_maledis.py
    ```
    - **Dataset check:** Verifies/downloads CrisisMMD, HumAID, and CIB (automatically using the Internet Archive Wayback Machine fallback for the original CrisisMMD agreed + all split archives if `crisisnlp.qcri.org` is unreachable).
-   - **Path 1 (`sakshi-setup prepare-kaggle`):** Runs full data preparation + CLIP cache + strict preflight (`1,534 / 955 / 529 / 1,138 / 3,213`) and builds a ZIP64 bundle ready for Kaggle T4 training.
-   - **Path 2 (`sakshi-setup install-demo`):** Verifies every SHA256 checksum in `weights_drop/`, restores the frozen classifier and fast demo pack, rebuilds local manifests, pre-warms pinned BERTweet & CLIP caches for offline use, and automatically generates **`disaster_examples/`** (7 sanitized live-demo folders + `DEMO_GUIDE.md`).
+   - **Path 1 (`maledis-setup prepare-kaggle`):** Runs full data preparation + CLIP cache + strict preflight (`1,534 / 955 / 529 / 1,138 / 3,213`) and builds a ZIP64 bundle ready for Kaggle T4 training.
+   - **Path 2 (`maledis-setup install-demo`):** Verifies every SHA256 checksum in `weights_drop/`, restores the frozen classifier and fast demo pack, rebuilds local manifests, pre-warms pinned BERTweet & CLIP caches for offline use, and automatically generates **`disaster_examples/`** (7 sanitized live-demo folders + `DEMO_GUIDE.md`).
 4. Launch the web app offline (`http://127.0.0.1:8501`) and import any folder from `disaster_examples/` into **Check a Post**:
    ```powershell
-   $env:HF_HUB_OFFLINE="1"; .venv\Scripts\sakshi-app --port 8501
+   $env:HF_HUB_OFFLINE="1"; .venv\Scripts\maledis-app --port 8501
    ```
 
 ## Glossary
@@ -211,8 +211,8 @@ Share the generated `weights_drop/` folder privately with your teammate (USB dri
 | Open | For |
 | :--- | :--- |
 | [Dashboard & demo guide](docs/DASHBOARD.md) | Four-scene **Present** briefing, five workspaces, and walkthrough details. |
-| [Design specification](SAKSHI_design_spec_v2.md) | Research protocol, schemas, and acceptance criteria. |
+| [Design specification](MALEDIS_design_spec_v2.md) | Research protocol, schemas, and acceptance criteria. |
 | [Local sitrep setup](docs/LOCAL_SITREP.md) | Generate a real single-window report for the local website. |
-| [Source code](src/sakshi/) · [tests](tests/) · [reports](reports/) | Implementation and evidence. |
+| [Source code](src/maledis/) · [tests](tests/) · [reports](reports/) | Implementation and evidence. |
 
 The data sources are [CrisisMMD v2.0](https://crisisnlp.qcri.org/crisismmd), [Crisis Image Benchmark](https://doi.org/10.7910/DVN/QXT5QL) (including DMD), and [HumAID](https://crisisnlp.qcri.org/humaid_dataset). They are used under their providers' research terms; review those terms before redistributing derived data.

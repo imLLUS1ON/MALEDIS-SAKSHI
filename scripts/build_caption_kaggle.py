@@ -9,7 +9,7 @@ import nbformat
 
 ROOT = Path(__file__).resolve().parents[1]
 JOBS = ROOT / "runs/transfer/kaggle_jobs"
-DATASET = "varun0636/sakshi-caption-images-20261027"
+DATASET = "imLLUSION/maledis-caption-images-20261027"
 EVENTS = {"hurricane_harvey": "harvey", "hurricane_maria": "maria", "mexico_earthquake": "mexico"}
 
 SETUP = r"""
@@ -48,7 +48,7 @@ if not image_root.is_dir():
                 sink.write(source.read())
 if any(not (image_root / e['image']).is_file() for e in entries):
     raise RuntimeError('one or more selected caption images are absent')
-os.environ['HF_HOME'] = '/kaggle/temp/sakshi_caption_hf_cache'
+os.environ['HF_HOME'] = '/kaggle/temp/maledis_caption_hf_cache'
 os.environ['TOKENIZERS_PARALLELISM'] = 'false'
 work = Path('/kaggle/working/captions')
 work.mkdir(parents=True, exist_ok=True)
@@ -151,8 +151,7 @@ def build() -> list[Path]:
         )
         notebook.cells = [
             nbformat.v4.new_markdown_cell(
-                f"# SAKSHI WP5 captions · {event}\n\n"
-                "Private Qwen2.5-VL-7B captions for the frozen packet images."
+                f"# MALEDIS WP5 captions · {event}\n\nPrivate Qwen2.5-VL-7B captions for the frozen packet images."
             ),
             nbformat.v4.new_code_cell(f"EVENT = {event!r}\n" + SETUP),
             nbformat.v4.new_code_cell(INSTALL),
@@ -162,11 +161,11 @@ def build() -> list[Path]:
             if cell.cell_type == "code":
                 compile(cell.source, f"caption-{short}-cell-{index}", "exec")
         nbformat.validate(notebook)
-        path = job / f"sakshi-caption-{short}.ipynb"
+        path = job / f"maledis-caption-{short}.ipynb"
         nbformat.write(notebook, path)
         metadata = {
-            "id": f"varun0636/sakshi-caption-{short}",
-            "title": f"sakshi-caption-{short}",
+            "id": f"imLLUSION/maledis-caption-{short}",
+            "title": f"maledis-caption-{short}",
             "code_file": path.name,
             "language": "python",
             "kernel_type": "notebook",
@@ -180,8 +179,7 @@ def build() -> list[Path]:
             "competition_sources": [],
             "model_sources": [],
             "docker_image": (
-                "gcr.io/kaggle-private-byod/python@sha256:"
-                "9a6bcfda6d03b2cd9aa347ee8c1bae62043328ed0f4afe9bda014e4f8bbf9435"
+                "gcr.io/kaggle-private-byod/python@sha256:9a6bcfda6d03b2cd9aa347ee8c1bae62043328ed0f4afe9bda014e4f8bbf9435"
             ),
             "machine_shape": "NvidiaTeslaT4",
         }

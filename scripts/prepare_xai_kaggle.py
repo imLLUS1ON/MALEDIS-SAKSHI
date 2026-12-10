@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from sakshi import paths
-from sakshi.compute.bundle import source_files
-from sakshi.compute.files import hash_file
+from maledis import paths
+from maledis.compute.bundle import source_files
+from maledis.compute.files import hash_file
 
 RUNS = {
     "hurricane_harvey": "full-s0-loeo_hurricane_harvey-20261025-063127",
@@ -88,8 +88,8 @@ def prepare(output: Path) -> Path:
     (output / "dataset-metadata.json").write_text(
         json.dumps(
             {
-                "title": "SAKSHI private XAI inputs 20261025",
-                "id": "varun0636/sakshi-xai-inputs-20261025",
+                "title": "MALEDIS private XAI inputs 20261025",
+                "id": "imLLUSION/maledis-xai-inputs-20261025",
                 "licenses": [{"name": "unknown"}],
             },
             indent=2,

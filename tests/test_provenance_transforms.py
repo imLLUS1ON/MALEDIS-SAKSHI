@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from sakshi.provenance.transforms import NAMES, transform
+from maledis.provenance.transforms import NAMES, transform
 
 
 @pytest.mark.parametrize("name", NAMES)

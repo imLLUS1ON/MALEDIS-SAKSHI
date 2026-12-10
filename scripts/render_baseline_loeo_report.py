@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 
 import numpy as np
-
-from sakshi import paths
-from sakshi.compute.files import hash_file
 from render_loeo_report import EVENTS, metric
+
+from maledis import paths
+from maledis.compute.files import hash_file
 
 BASELINES = {"b1-text": "B1 text only", "b2-image": "B2 image only"}
 
@@ -39,9 +39,7 @@ def render() -> str:
                 raise ValueError(f"hierarchy contradiction in {run}")
             found[event] = result
         missing = [event for event in EVENTS if event not in found]
-        names = ("informative", "humanitarian") if prefix == "b1-text" else (
-            "informative", "humanitarian", "severity"
-        )
+        names = ("informative", "humanitarian") if prefix == "b1-text" else ("informative", "humanitarian", "severity")
         lines += [
             "",
             f"## {title}",

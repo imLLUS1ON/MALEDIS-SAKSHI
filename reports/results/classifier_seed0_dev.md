@@ -1,7 +1,7 @@
 # First full classifier: seed 0 dev review
 
 Date: 2026-10-24. Run: `full-s0-20261024-062724`, model `full-s0`.
-[Private Kaggle Version 1](https://www.kaggle.com/code/varun0636/sakshi-classifier-seed-0?scriptVersionId=361702408).
+[Private Kaggle Version 1](https://www.kaggle.com/code/imLLUSION/maledis-classifier-seed-0?scriptVersionId=361702408).
 
 Training, dev calibration, export and verified local restore completed. **Official tests
 have not been scored.** These dev results were used for checkpoint and threshold
@@ -77,7 +77,7 @@ covered humanitarian macro-F1 **0.877398**. These are in-sample dev tuning figur
 
 ## Artifact verification and handoff
 
-- Restored to ignored `runs/classifier/full-s0-20261024-062724/` using `sakshi-gpu restore`.
+- Restored to ignored `runs/classifier/full-s0-20261024-062724/` using `maledis-gpu restore`.
   Verified the archive part, exact member list and all 16 artifact hashes.
 - Export inventory and part: `runs/transfer/kaggle-output-361702408/`.
   Part size **524,891,643 bytes**; SHA256
@@ -91,7 +91,7 @@ covered humanitarian macro-F1 **0.877398**. These are in-sample dev tuning figur
   and missing-modality assertions passed. `local_inference_check.json` records the check;
   its 6.04 seconds includes model loading and is not a serving-latency benchmark.
 - The local check used existing cached model/tokenizer files with
-  `HF_HOME=/private/tmp/sakshi_hf_cache` and `HF_HUB_OFFLINE=1`.
+  `HF_HOME=/private/tmp/maledis_hf_cache` and `HF_HUB_OFFLINE=1`.
 - Original bundle provenance records commit `009daf2` plus uncommitted source; its exact
   source snapshot was verified against committed baseline `f7fcf81` before launch.
 - `last.pt` stays in saved private Kaggle Version 1. It was excluded from the portable

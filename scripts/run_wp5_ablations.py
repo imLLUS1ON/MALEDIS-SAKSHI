@@ -6,11 +6,11 @@ import argparse
 import json
 from pathlib import Path
 
-from sakshi import atomic, paths
-from sakshi.aggregate.packets import load_packets
-from sakshi.compute.files import hash_file
-from sakshi.generate.ablations import evaluate_window, summarize
-from sakshi.generate.verify import DebertaNLI, Verifier
+from maledis import atomic, paths
+from maledis.aggregate.packets import load_packets
+from maledis.compute.files import hash_file
+from maledis.generate.ablations import evaluate_window, summarize
+from maledis.generate.verify import DebertaNLI, Verifier
 
 EVENTS = ("hurricane_harvey", "hurricane_maria", "mexico_earthquake")
 REVISION = "b3546ea6b0346eb6f8d5d68b13c7dc6d0376b3d7"

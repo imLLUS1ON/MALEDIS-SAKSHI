@@ -14,17 +14,17 @@ import torch
 import yaml
 from torch import nn
 
-from sakshi import paths
-from sakshi.compute.bootstrap import prepare_workspace, verify_bundle
-from sakshi.compute.bundle import prepare_bundle
-from sakshi.compute.files import hash_file
-from sakshi.compute.preflight import inspect_inputs
-from sakshi.compute.runner import export_run, final_evaluate, restore_export, training_smoke
-from sakshi.data.features import EMBED_FILE, INDEX_FILE, TOKENS_FILE
-from sakshi.models import data as model_data
-from sakshi.models import evaluate_run as evaluation
-from sakshi.models.fusion import FusionClassifier, FusionConfig
-from sakshi.models.train import OptimSettings, TrainConfig
+from maledis import paths
+from maledis.compute.bootstrap import prepare_workspace, verify_bundle
+from maledis.compute.bundle import prepare_bundle
+from maledis.compute.files import hash_file
+from maledis.compute.preflight import inspect_inputs
+from maledis.compute.runner import export_run, final_evaluate, restore_export, training_smoke
+from maledis.data.features import EMBED_FILE, INDEX_FILE, TOKENS_FILE
+from maledis.models import data as model_data
+from maledis.models import evaluate_run as evaluation
+from maledis.models.fusion import FusionClassifier, FusionConfig
+from maledis.models.train import OptimSettings, TrainConfig
 
 
 @pytest.fixture
@@ -104,10 +104,10 @@ def test_preflight_aligns_by_id_and_preserves_missing_image_semantics(prepared):
 @pytest.fixture
 def bundle(tmp_path, prepared):
     repo = tmp_path / "source-repo"
-    (repo / "src/sakshi/compute").mkdir(parents=True)
+    (repo / "src/maledis/compute").mkdir(parents=True)
     (repo / "pyproject.toml").write_text("[project]\nname='fixture'\n")
-    bootstrap = Path(__file__).parents[1] / "src/sakshi/compute/bootstrap.py"
-    (repo / "src/sakshi/compute/bootstrap.py").write_bytes(bootstrap.read_bytes())
+    bootstrap = Path(__file__).parents[1] / "src/maledis/compute/bootstrap.py"
+    (repo / "src/maledis/compute/bootstrap.py").write_bytes(bootstrap.read_bytes())
     (repo / ".env").write_text("SECRET=exclude-me")
     (repo / "private.jpg").write_bytes(b"private-image")
     return prepare_bundle(tmp_path / "bundle", processed=prepared, repo=repo, strict=False)
@@ -273,6 +273,6 @@ def test_notebook_is_clean_valid_python_and_bootstraps_without_installed_package
     assert parameters["FINAL_EVALUATION"] is False
     workspace = tmp_path / "notebook-workspace"
     setup = f"from pathlib import Path\nBUNDLE_ROOT = Path({str(bundle)!r})\nWORK_ROOT = Path({str(workspace)!r})\n"
-    verified = "\nassert 'sakshi' not in sys.modules\nassert Path(os.environ['SAKSHI_PROCESSED_DIR']).is_dir()\n"
+    verified = "\nassert 'maledis' not in sys.modules\nassert Path(os.environ['MALEDIS_PROCESSED_DIR']).is_dir()\n"
     subprocess.run([sys.executable, "-I", "-c", setup + cells[1].source + verified], check=True, capture_output=True)
     assert (workspace / "source/pyproject.toml").exists()

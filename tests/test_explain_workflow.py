@@ -8,14 +8,14 @@ import pandas as pd
 import pytest
 from test_explain import example, prediction
 
-from sakshi import paths
-from sakshi.aggregate.packets import load_packets, validate_selected
-from sakshi.compute.files import hash_file
-from sakshi.explain.captions import CaptionCache
-from sakshi.explain.packets import make_packet, validate_packet
-from sakshi.explain.reports import interval, write_report
-from sakshi.explain.workflow import prediction_record, protocol
-from sakshi.types import ProvenanceResult, ProvStatus
+from maledis import paths
+from maledis.aggregate.packets import load_packets, validate_selected
+from maledis.compute.files import hash_file
+from maledis.explain.captions import CaptionCache
+from maledis.explain.packets import make_packet, validate_packet
+from maledis.explain.reports import interval, write_report
+from maledis.explain.workflow import prediction_record, protocol
+from maledis.types import ProvenanceResult, ProvStatus
 
 
 def test_packet_roundtrip_matches_wp4_predictions_context_and_privacy(tmp_path):
@@ -125,7 +125,7 @@ def test_protocol_freeze_rejects_changed_classifier_and_cache(frozen_inputs, mon
     run, manifest = frozen_inputs
     (run / "evaluation_complete.json").write_text("fixture")
     calls = []
-    monkeypatch.setattr("sakshi.compute.runner.final_evaluate", lambda path: calls.append(path))
+    monkeypatch.setattr("maledis.compute.runner.final_evaluate", lambda path: calls.append(path))
     protocol(run, manifest, manifest.iloc[1:])
     assert calls == [run]
     protocol(run, manifest, manifest.iloc[1:])
@@ -145,7 +145,7 @@ def test_loeo_packet_protocol_accepts_only_frozen_heldout_rows(frozen_inputs, mo
         protocol(run, manifest, manifest.iloc[:1])
     (run / "evaluation_loeo_complete.json").write_text("fixture")
     calls = []
-    monkeypatch.setattr("sakshi.models.evaluate_loeo.evaluate_loeo_run", lambda path: calls.append(path))
+    monkeypatch.setattr("maledis.models.evaluate_loeo.evaluate_loeo_run", lambda path: calls.append(path))
     protocol(run, manifest, manifest.iloc[:1])
     assert calls == [run] and (run / "explanation_protocol.json").is_file()
     with pytest.raises(ValueError, match="only frozen held-out-event rows"):

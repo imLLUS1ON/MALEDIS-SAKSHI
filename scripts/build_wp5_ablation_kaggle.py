@@ -9,7 +9,7 @@ import nbformat
 
 ROOT = Path(__file__).resolve().parents[1]
 JOB = ROOT / "runs/transfer/kaggle_jobs/wp5-ablation-captioned"
-DATASET = "varun0636/sakshi-wp5-ablation-inputs-20261027"
+DATASET = "imLLUSION/maledis-wp5-ablation-inputs-20261027"
 
 SETUP = r"""
 import hashlib, json, os, sys
@@ -23,7 +23,7 @@ if len(matches) != 1:
     raise RuntimeError(f'expected one private WP5 ablation dataset, found {matches}')
 dataset = matches[0].parent
 inventory = json.loads(matches[0].read_text())
-SOURCE_ROOT = Path('/kaggle/working/sakshi')
+SOURCE_ROOT = Path('/kaggle/working/maledis')
 for group, names in (('source', inventory['source_files']), ('inputs', inventory['input_files'])):
     for relative, digest in names.items():
         path = Path(relative)
@@ -38,7 +38,7 @@ for group, names in (('source', inventory['source_files']), ('inputs', inventory
         target.write_bytes(content)
 if inventory['windows'] != 53 or len(inventory['events']) != 3:
     raise RuntimeError('captioned study scope changed')
-os.environ['HF_HOME'] = '/kaggle/temp/sakshi_nli_cache'
+os.environ['HF_HOME'] = '/kaggle/temp/maledis_nli_cache'
 os.environ['TOKENIZERS_PARALLELISM'] = 'false'
 os.chdir(SOURCE_ROOT)
 print({'source_commit': inventory['git_commit'], 'windows': inventory['windows']})
@@ -67,7 +67,7 @@ EVALUATE = r"""
 import json, zipfile
 
 from huggingface_hub import snapshot_download
-from sakshi.compute.files import hash_file
+from maledis.compute.files import hash_file
 from scripts.run_wp5_ablations import REVISION, run
 
 NLI_ID = 'MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli'
@@ -106,7 +106,7 @@ def build() -> Path:
         metadata={"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}}
     )
     notebook.cells = [
-        nbformat.v4.new_markdown_cell("# SAKSHI WP5 fixed-sentence verifier ablations"),
+        nbformat.v4.new_markdown_cell("# MALEDIS WP5 fixed-sentence verifier ablations"),
         nbformat.v4.new_code_cell(SETUP),
         nbformat.v4.new_code_cell(INSTALL),
         nbformat.v4.new_code_cell(EVALUATE),
@@ -115,11 +115,11 @@ def build() -> Path:
         if cell.cell_type == "code":
             compile(cell.source, f"wp5-ablation-cell-{index}", "exec")
     nbformat.validate(notebook)
-    path = JOB / "sakshi-wp5-ablation-captioned.ipynb"
+    path = JOB / "maledis-wp5-ablation-captioned.ipynb"
     nbformat.write(notebook, path)
     metadata = {
-        "id": "varun0636/sakshi-wp5-ablation-captioned",
-        "title": "sakshi-wp5-ablation-captioned",
+        "id": "imLLUSION/maledis-wp5-ablation-captioned",
+        "title": "maledis-wp5-ablation-captioned",
         "code_file": path.name,
         "language": "python",
         "kernel_type": "notebook",
@@ -133,8 +133,7 @@ def build() -> Path:
         "competition_sources": [],
         "model_sources": [],
         "docker_image": (
-            "gcr.io/kaggle-private-byod/python@sha256:"
-            "9a6bcfda6d03b2cd9aa347ee8c1bae62043328ed0f4afe9bda014e4f8bbf9435"
+            "gcr.io/kaggle-private-byod/python@sha256:9a6bcfda6d03b2cd9aa347ee8c1bae62043328ed0f4afe9bda014e4f8bbf9435"
         ),
         "machine_shape": "NvidiaTeslaT4",
     }

@@ -6,9 +6,9 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from sakshi import atomic, paths
-from sakshi.compute.files import hash_file
-from sakshi.generate.reports import measure
+from maledis import atomic, paths
+from maledis.compute.files import hash_file
+from maledis.generate.reports import measure
 
 EVENTS = ("hurricane_harvey", "hurricane_maria", "mexico_earthquake")
 

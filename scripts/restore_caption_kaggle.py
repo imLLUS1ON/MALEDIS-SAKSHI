@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from sakshi import atomic, paths
-from sakshi.explain.captions import CaptionCache
-from sakshi.generate.captions import MODEL, PROMPT
+from maledis import atomic, paths
+from maledis.explain.captions import CaptionCache
+from maledis.generate.captions import MODEL, PROMPT
 
 EVENTS = ("hurricane_harvey", "hurricane_maria", "mexico_earthquake")
 REVISION = "cc594898137f460bfe9f0759e9844b3ce807cfb5"

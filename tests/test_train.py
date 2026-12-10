@@ -9,14 +9,14 @@ import pytest
 import torch
 from torch import nn
 
-from sakshi.compute.runner import training_smoke
-from sakshi.config import load
-from sakshi.models import data as classifier_data
-from sakshi.models import predict as prediction
-from sakshi.models import train as training
-from sakshi.models.calibrate_run import calibrate_run
-from sakshi.models.fusion import HEAD_CLASSES, FusionClassifier, FusionConfig
-from sakshi.models.train import OptimSettings, TrainConfig, evaluate_dev, optimizer_groups, train_one_epoch
+from maledis.compute.runner import training_smoke
+from maledis.config import load
+from maledis.models import data as classifier_data
+from maledis.models import predict as prediction
+from maledis.models import train as training
+from maledis.models.calibrate_run import calibrate_run
+from maledis.models.fusion import HEAD_CLASSES, FusionClassifier, FusionConfig
+from maledis.models.train import OptimSettings, TrainConfig, evaluate_dev, optimizer_groups, train_one_epoch
 
 
 class TinyEncoder(nn.Module):

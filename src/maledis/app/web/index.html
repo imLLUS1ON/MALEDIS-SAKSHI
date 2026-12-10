@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1d4ed8" />
+    <title>MALEDIS — Disaster Post Verification</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <a class="brand" href="#classify" aria-label="MALEDIS home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="3" width="18" height="18" rx="5" fill="#1d4ed8" />
+                <path d="M8 12.5l2.7 2.7L16.5 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="brand-text">
+              <strong>MALEDIS</strong>
+              <small>Disaster Post Verification</small>
+            </span>
+          </a>
+
+          <nav class="main-nav" aria-label="Primary views">
+            <button type="button" data-page="classify" class="nav-tab active">Check a Post</button>
+            <button type="button" data-page="replay" class="nav-tab">Event Timeline</button>
+            <button type="button" data-page="sitrep" class="nav-tab">Verified Reports</button>
+            <button type="button" data-page="review" class="nav-tab">Human Review<span id="review-nav-badge" class="nav-badge" hidden>0</span></button>
+            <button type="button" data-page="results" class="nav-tab">Model Accuracy</button>
+          </nav>
+
+          <div class="topbar-actions">
+            <button type="button" id="briefing-link" class="btn-demo">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <polygon points="6,4 20,12 6,20" fill="currentColor" />
+              </svg>
+              <span>Guided Demo</span>
+            </button>
+            <label class="toggle-chip" title="Blur detected faces in displayed photos">
+              <input type="checkbox" id="presentation" checked />
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span>Blur Faces</span>
+            </label>
+            <span class="status-dot" title="Running locally on 127.0.0.1 with no cloud API">
+              <i aria-hidden="true"></i>Local
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main id="view" class="main-content" tabindex="-1"></main>
+
+      <footer class="app-footer">
+        <div class="footer-inner">
+          <span><strong>MALEDIS</strong> · Explainable Disaster Post Verification</span>
+          <span>Research prototype · Human judgment required · Runs offline on 127.0.0.1</span>
+        </div>
+      </footer>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

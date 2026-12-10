@@ -9,9 +9,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
-from sakshi.eval import metrics, selectors
+from maledis import paths
+from maledis.compute.files import hash_file
+from maledis.eval import metrics, selectors
 
 FIELDS = {
     "informative": ("informative", "y_informative"),

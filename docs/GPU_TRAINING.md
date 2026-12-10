@@ -13,7 +13,7 @@ one seed per seven held-out events; derive B3 late fusion from their calibrated 
 probabilities after the pairs complete. Standard B1 and B2 seed 0 are restored and
 frozen. Their B3 seed-zero fusion is complete; the remaining baseline runs are queued
 for hosted GPU time.
-After restoring each standard B1/B2 run, `sakshi-model evaluate-modality --run
+After restoring each standard B1/B2 run, `maledis-model evaluate-modality --run
 runs/classifier/<run_id>` freezes and scores the original CrisisMMD text or image labels
 on the two fixed 2,237-row official task roles. It writes separate per-modality metrics,
 predictions and input/output hash markers; those scores supplement the agreed-label
@@ -39,7 +39,7 @@ calibrated B1/B2 development predictions, then evaluates the frozen test role. F
 standard seed 0:
 
 ```sh
-sakshi-baselines late-fusion \
+maledis-baselines late-fusion \
   --text-run runs/classifier/b1-text-s0-20261025-065051 \
   --image-run runs/classifier/b2-image-s0-20261025-065121 \
   --output runs/baselines/b3-late-s0-20261025 --device cpu
@@ -57,7 +57,7 @@ Install the CLI and build a snapshot from the completed feature cache:
 ```sh
 source .venv/bin/activate
 python -m pip install -e '.[dev,ml]'
-sakshi-gpu bundle --output runs/transfer/gpu-inputs-20261024
+maledis-gpu bundle --output runs/transfer/gpu-inputs-20261024
 ```
 
 Use a fresh output path when rebuilding. The command verifies all arrays, split isolation
@@ -90,7 +90,7 @@ notebook, prepare a new snapshot so the attached source and notebook agree.
 An existing cache can be checked independently:
 
 ```sh
-sakshi-gpu check --config configs/classifier/full.yaml --output runs/gpu-preflight.json
+maledis-gpu check --config configs/classifier/full.yaml --output runs/gpu-preflight.json
 ```
 
 The current release has 35,685 cached usable images, 19,896 training rows and 5,720 dev
@@ -113,8 +113,8 @@ from cache order.
    explicitly to the directory containing the intended `bundle.json`.
 
 The notebook discovers the bundle under `/kaggle/input`, verifies every listed file,
-copies only source to `/kaggle/working/sakshi/source`, and mounts the prepared arrays
-without copying them. `SAKSHI_PROCESSED_DIR` must be set **before** any `sakshi` import;
+copies only source to `/kaggle/working/maledis/source`, and mounts the prepared arrays
+without copying them. `MALEDIS_PROCESSED_DIR` must be set **before** any `maledis` import;
 the notebook does this. Restart the kernel when switching bundles.
 
 Installation constrains PyTorch to the hosted preinstalled version (at least 2.6), then
@@ -130,7 +130,7 @@ and the completed run's `requirements.lock.txt`.
 Kaggle's current accelerator/settings, input and saved-output behavior are documented in
 [Notebooks](https://www.kaggle.com/docs/notebooks) and
 [Packages](https://www.kaggle.com/docs/packages). The notebook writes all generated files
-under `/kaggle/working/sakshi/`; save the notebook version **with outputs** before ending
+under `/kaggle/working/maledis/`; save the notebook version **with outputs** before ending
 the session. Weekly availability and runtime limits depend on the account.
 
 ## 3. Smoke, train and calibrate
@@ -186,7 +186,7 @@ run. Best checkpoint, dev metrics and logs are reconstructed from the saved stat
 recovering, including an interruption during publication of those smaller artifacts.
 
 On Kaggle, attach the previous private notebook output and copy the **entire run directory**
-into a new writable directory under `/kaggle/working/sakshi/runs/classifier/`. Set
+into a new writable directory under `/kaggle/working/maledis/runs/classifier/`. Set
 `RESUME_RUN` to that copied path and rerun the notebook with the same bundle, config,
 seed, package versions and GPU type. The source and all prepared files must have identical
 hashes. Preserve the hosted image/package versions recorded in `env.json`; use the saved
@@ -195,8 +195,8 @@ package list when available. No clone token or secret is required for the bundle
 The CLI supports the same recovery:
 
 ```sh
-SAKSHI_PROCESSED_DIR=/path/to/bundle/prepared \
-  sakshi-model train --config runs/classifier/<run_id>/config.yaml \
+MALEDIS_PROCESSED_DIR=/path/to/bundle/prepared \
+  maledis-model train --config runs/classifier/<run_id>/config.yaml \
   --resume runs/classifier/<run_id>
 ```
 
@@ -221,13 +221,13 @@ metrics publication does not rerun scoring. Do not tune against test scores.
 Both entry points use this freeze/reuse workflow:
 
 ```sh
-sakshi-model evaluate --run runs/classifier/<run_id>
-sakshi-gpu final-evaluate --run runs/classifier/<run_id>
+maledis-model evaluate --run runs/classifier/<run_id>
+maledis-gpu final-evaluate --run runs/classifier/<run_id>
 ```
 
 LOEO is deliberately rejected by the global official evaluator: a LOEO model may have
 trained on other events' official rows. For a completed run trained with `--fold
-loeo_<event>`, use `sakshi-model evaluate-loeo --run runs/classifier/<run_id>`. The separate
+loeo_<event>`, use `maledis-model evaluate-loeo --run runs/classifier/<run_id>`. The separate
 evaluator freezes its input hashes, predicts exactly the held-out CrisisMMD event and
 scores informative, humanitarian and both gold-gated and predicted-gated severity with
 1,000 bootstrap draws. It writes `predictions_loeo.parquet`, `metrics_loeo.json` and
@@ -247,16 +247,16 @@ allowlisted run metadata/calibration/results; feature arrays and raw images are 
 `last.pt` is optional because it includes the larger optimizer and recovery state.
 
 ```sh
-sakshi-gpu export --run runs/classifier/<run_id> --output runs/exports/<run_id>
+maledis-gpu export --run runs/classifier/<run_id> --output runs/exports/<run_id>
 # Add --include-resume when portable epoch recovery is needed.
-sakshi-gpu restore --export /path/to/downloaded-export --output runs/classifier/<run_id>
+maledis-gpu restore --export /path/to/downloaded-export --output runs/classifier/<run_id>
 ```
 
 Restore verifies part ordering, sizes and hashes, verifies the exact archive member list,
 then verifies each artifact before publishing the restored directory. It rejects an
 existing output directory. The full run and exports stay under ignored `runs/`.
 
-In Kaggle's Output file tree, expand `sakshi/exports/<export_id>/` and download the
+In Kaggle's Output file tree, expand `maledis/exports/<export_id>/` and download the
 individual archive parts. A browser may rename a `.zip.part001` download to `.zip.zip`;
 verify its exact byte count and SHA256 against `export.json`, then copy it to the declared
 part filename before restoring. JSON may open as a separate page; save its contents as

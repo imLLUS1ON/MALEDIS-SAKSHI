@@ -3,8 +3,8 @@
 import pandas as pd
 import pytest
 
-from sakshi.data import labels
-from sakshi.models.evaluate_modality import EXPECTED_ROWS, evaluate_modality_predictions
+from maledis.data import labels
+from maledis.models.evaluate_modality import EXPECTED_ROWS, evaluate_modality_predictions
 
 
 def test_modality_scores_fixed_task_rows_and_rejects_incomplete_predictions():

@@ -3,9 +3,9 @@ import pandas as pd
 import pytest
 import torch
 
-from sakshi.data.features import EMBED_FILE, INDEX_FILE, TOKENS_FILE
-from sakshi.models.data import ClassifierCollator, ClassifierDataset, FeatureStore, tokenization_stats
-from sakshi.models.losses import IGNORE
+from maledis.data.features import EMBED_FILE, INDEX_FILE, TOKENS_FILE
+from maledis.models.data import ClassifierCollator, ClassifierDataset, FeatureStore, tokenization_stats
+from maledis.models.losses import IGNORE
 
 
 class FakeTokenizer:

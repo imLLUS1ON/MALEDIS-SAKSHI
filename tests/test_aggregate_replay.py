@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from sakshi.aggregate.core import Tweet
-from sakshi.aggregate.replay import aggregate_event, aggregate_window, windows
+from maledis.aggregate.core import Tweet
+from maledis.aggregate.replay import aggregate_event, aggregate_window, windows
 
 
 class Embedder:

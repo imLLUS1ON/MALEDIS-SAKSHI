@@ -1,7 +1,7 @@
 import pandas as pd
 
-from sakshi.data import labels
-from sakshi.eval.humaid import FULL, STRICT, score_humaid
+from maledis.data import labels
+from maledis.eval.humaid import FULL, STRICT, score_humaid
 
 
 def test_humaid_strict_and_full_mapping_keep_distinct_denominators():

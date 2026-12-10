@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from sakshi.provenance.labelling import _pairs, export_labels, score_labels, select_pairs
+from maledis.provenance.labelling import _pairs, export_labels, score_labels, select_pairs
 
 
 def test_replay_decision_takes_priority_and_group_selection_is_stable():

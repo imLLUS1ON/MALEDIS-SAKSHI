@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from sakshi.data import splits
+from maledis.data import splits
 
 
 def test_components_link_groups_and_edges():

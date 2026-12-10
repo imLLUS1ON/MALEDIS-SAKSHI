@@ -4,8 +4,8 @@ import json
 
 import pandas as pd
 
-from sakshi.app import data
-from sakshi.app import web_server as web
+from maledis.app import data
+from maledis.app import web_server as web
 
 
 def test_sitrep_pids_citations_demo_scope_and_failures(tmp_path, monkeypatch):

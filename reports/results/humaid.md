@@ -15,7 +15,7 @@ checkpoint `full-s0-20261024-062724`.
 | Shared | Strict | 4,591 | 0.670 [0.647, 0.692] | 0.598 [0.584, 0.613] |
 | Shared | Full | 5,575 | 0.613 [0.595, 0.631] | 0.574 [0.561, 0.586] |
 
-The **strict** mapping keeps HumAID labels with direct SAKSHI counterparts and excludes
+The **strict** mapping keeps HumAID labels with direct MALEDIS counterparts and excludes
 `caution_and_advice`, `sympathy_and_support`, and `requests_or_urgent_needs`. The
 **full** mapping retains those rows, mapping the first two to
 `other_relevant_information` and urgent needs to

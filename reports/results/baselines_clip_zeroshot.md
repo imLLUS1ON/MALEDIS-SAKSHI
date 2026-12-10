@@ -5,7 +5,7 @@ Each class vector is the mean of its unit-normalised prompt embeddings; logits a
 The final humanitarian and severity decisions use the same hierarchy as the full classifier.
 No labels from the official test sets were used for prompts, tuning or model selection.
 
-Run: `/Users/sriramvarundittakavi/Documents/GitHub/Sakshi/runs/baselines/clip_zeroshot-s0-20261023-160328`. Checkpoint revision: `57c216476eefef5ab752ec549e440a49ae4ae5f3`.
+Run: `runs/baselines/clip_zeroshot-s0-20261023-160328`. Checkpoint revision: `57c216476eefef5ab752ec549e440a49ae4ae5f3`.
 
 | Official task | Macro-F1 | 95% bootstrap CI | ECE |
 |---|---:|---:|---:|
@@ -19,4 +19,4 @@ Run: `/Users/sriramvarundittakavi/Documents/GitHub/Sakshi/runs/baselines/clip_ze
 Official selector sizes: informative 1,534, humanitarian 955, severity 529, severity_dmd 1,138, disaster_type 3,213.
 Hierarchy contradiction rate: 0.000.
 Predicted-gated severity coverage: 0.970.
-This is a zero-shot image baseline; it is not a trained SAKSHI classifier result.
+This is a zero-shot image baseline; it is not a trained MALEDIS classifier result.

@@ -6,10 +6,10 @@ import pytest
 import torch
 from torch import nn
 
-from sakshi.data import labels
-from sakshi.models.fusion import HEAD_CLASSES, HUMANITARIAN_CONDITIONAL, FusionClassifier, FusionConfig, active_heads
-from sakshi.models.losses import IGNORE, class_weights, focal_loss, mask_targets_for_dropout, multitask_loss
-from sakshi.models.predict import composite_humanitarian, finalize
+from maledis.data import labels
+from maledis.models.fusion import HEAD_CLASSES, HUMANITARIAN_CONDITIONAL, FusionClassifier, FusionConfig, active_heads
+from maledis.models.losses import IGNORE, class_weights, focal_loss, mask_targets_for_dropout, multitask_loss
+from maledis.models.predict import composite_humanitarian, finalize
 
 
 class TinyTextEncoder(nn.Module):
@@ -95,9 +95,7 @@ def test_unimodal_architectures_omit_unsupported_heads():
         ("text", {"severity", "disaster_type", "informative_image", "humanitarian_image"}),
         ("image", {"informative_text", "humanitarian_text"}),
     ):
-        config = FusionConfig(
-            modality=modality, text_hidden=12, image_hidden=8, image_tokens=3, d_model=16, attention_heads=4
-        )
+        config = FusionConfig(modality=modality, text_hidden=12, image_hidden=8, image_tokens=3, d_model=16, attention_heads=4)
         model = FusionClassifier(TinyTextEncoder(), config)
         assert set(model.heads) == set(active_heads(config))
         assert not set(model.heads) & absent

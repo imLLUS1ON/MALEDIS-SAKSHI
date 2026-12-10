@@ -8,10 +8,10 @@ import pandas as pd
 import pytest
 import yaml
 
-from sakshi.aggregate.core import evidence_groups, rollup_samples
-from sakshi.aggregate.packets import load_packets, validate_selected
-from sakshi.aggregate.ranking import evaluate_window, gold_relevance, ndcg
-from sakshi.aggregate.workflow import AggregateConfig, plan_packet_ids, run_aggregation, select_scope
+from maledis.aggregate.core import evidence_groups, rollup_samples
+from maledis.aggregate.packets import load_packets, validate_selected
+from maledis.aggregate.ranking import evaluate_window, gold_relevance, ndcg
+from maledis.aggregate.workflow import AggregateConfig, plan_packet_ids, run_aggregation, select_scope
 
 
 class Embedder:

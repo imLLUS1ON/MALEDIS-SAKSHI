@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from sakshi.aggregate.clusters import claim_clusters
-from sakshi.aggregate.core import Tweet
+from maledis.aggregate.clusters import claim_clusters
+from maledis.aggregate.core import Tweet
 
 
 def example_tweet(tweet_id, **changes):

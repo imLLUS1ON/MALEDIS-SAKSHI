@@ -9,11 +9,11 @@ from pathlib import Path
 import nbformat
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATE = ROOT / "runs/transfer/kaggle_jobs/seed2/sakshi-classifier-seed-2.ipynb"
+TEMPLATE = ROOT / "runs/transfer/kaggle_jobs/seed2/maledis-classifier-seed-2.ipynb"
 JOBS = ROOT / "runs/transfer/kaggle_jobs"
-CODE_DATASET = "varun0636/sakshi-experiment-code-20261026"
+CODE_DATASET = "imLLUSION/maledis-experiment-code-20261026"
 
-OVERLAY = '''
+OVERLAY = """
 import zipfile
 from pathlib import PurePosixPath
 
@@ -24,7 +24,10 @@ code_root = code_manifests[0].parent
 code_inventory = json.loads(code_manifests[0].read_text())
 archive = code_root / 'source.zip'
 if archive.is_file():
-    if archive.stat().st_size != code_inventory['archive_bytes'] or hashlib.sha256(archive.read_bytes()).hexdigest() != code_inventory['archive_sha256']:
+    if (
+        archive.stat().st_size != code_inventory['archive_bytes']
+        or hashlib.sha256(archive.read_bytes()).hexdigest() != code_inventory['archive_sha256']
+    ):
         raise RuntimeError('experiment source archive hash mismatch')
     with zipfile.ZipFile(archive) as stream:
         if set(stream.namelist()) != {member['path'] for member in code_inventory['members']}:
@@ -44,7 +47,7 @@ for member in code_inventory['members']:
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(content)
 print({'experiment_code_commit': code_inventory['git_commit'], 'files': len(code_inventory['members'])})
-'''
+"""
 
 VARIANTS = {
     "a4": ("a4_no_hierarchy", "model=replace(base.model, flat_humanitarian=True)"),
@@ -56,8 +59,7 @@ VARIANTS = {
         f"b4-{head.replace('_', '-')}": (
             f"b4_{head}",
             "model=replace(base.model, auxiliary_heads=False, "
-            f"single_task_head='{head}'"
-            + (", flat_humanitarian=True)" if head == "humanitarian" else ")"),
+            f"single_task_head='{head}'" + (", flat_humanitarian=True)" if head == "humanitarian" else ")"),
         )
         for head in ("informative", "humanitarian", "severity", "disaster_type")
     },
@@ -74,8 +76,8 @@ def build() -> list[Path]:
                 if cell.cell_type == "markdown":
                     cell.pop("outputs", None)
                     cell.pop("execution_count", None)
-            slug = f"sakshi-{variant}-seed-{seed}"
-            notebook.cells[0].source = f"# SAKSHI {variant.upper()} · seed {seed}\n\nFrozen standard-split experiment."
+            slug = f"maledis-{variant}-seed-{seed}"
+            notebook.cells[0].source = f"# MALEDIS {variant.upper()} · seed {seed}\n\nFrozen standard-split experiment."
             params = notebook.cells[2].source.replace("SEED = 2", f"SEED = {seed}")
             params = params.replace("FINAL_EVALUATION = False", "FINAL_EVALUATION = True")
             if f"SEED = {seed}" not in params or "FINAL_EVALUATION = True" not in params:
@@ -102,10 +104,10 @@ def build() -> list[Path]:
             metadata = json.loads((TEMPLATE.parent / "kernel-metadata.json").read_text())
             metadata.update(
                 {
-                    "id": f"varun0636/{slug}",
-                    "title": f"SAKSHI {variant.upper()} Seed {seed}",
+                    "id": f"imLLUSION/{slug}",
+                    "title": f"MALEDIS {variant.upper()} Seed {seed}",
                     "code_file": path.name,
-                    "dataset_sources": ["varun0636/sakshi-gpu-inputs-20261025", CODE_DATASET],
+                    "dataset_sources": ["imLLUSION/maledis-gpu-inputs-20261025", CODE_DATASET],
                 }
             )
             (job / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")

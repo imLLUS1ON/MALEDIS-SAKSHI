@@ -2,7 +2,7 @@
 
 import json
 
-from sakshi.app import data
+from maledis.app import data
 
 
 def _artifact(root, folder, event, *, sitrep):

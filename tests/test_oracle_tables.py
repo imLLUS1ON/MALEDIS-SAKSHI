@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
-from sakshi.eval import tables
-from sakshi.models.oracle import OraclePredictor
+from maledis.eval import tables
+from maledis.models.oracle import OraclePredictor
 
 
 def test_oracle_obeys_hierarchy_and_missing_image_contract():

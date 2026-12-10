@@ -1,7 +1,7 @@
 import pandas as pd
 
-from sakshi.provenance.replay import replay_event, summary_table
-from sakshi.types import ProvenanceResult, ProvStatus
+from maledis.provenance.replay import replay_event, summary_table
+from maledis.types import ProvenanceResult, ProvStatus
 
 
 class FakeIndex:

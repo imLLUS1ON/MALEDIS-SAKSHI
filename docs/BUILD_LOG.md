@@ -1,13 +1,13 @@
-# SAKSHI build log
+# MALEDIS build log
 
 This file is the handoff record for implementation work. Keep it current when a component
-changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAKSHI_design_spec_v2.md).
+changes. The detailed requirements remain in [`MALEDIS_design_spec_v2.md`](../MALEDIS_design_spec_v2.md).
 
 ## Current state — 2026-10-25
 
 - The signed-in private Kaggle account is connected through a locally stored CLI token.
   The token is outside the repository. A fresh private input dataset,
-  `varun0636/sakshi-gpu-inputs-20261025`, has the checksum-inventoried source and
+  `imLLUSION/maledis-gpu-inputs-20261025`, has the checksum-inventoried source and
   prepared feature tree. All three standard full-model seeds are now restored and
   officially frozen; full-model Harvey and Maria LOEO are restored and frozen. Sri
   Lanka and Mexico LOEO are running; a two-slot queue then launches Harvey B1/B2
@@ -86,7 +86,7 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
   has five workspaces for live CPU classification, on-demand IG/Grad-CAM and image
   provenance; event replay;
   cited sitreps when WP5 artifacts exist; a local review queue; and read-only results.
-  The original Streamlit implementation remains available through `sakshi-streamlit`.
+  The original Streamlit implementation remains available through `maledis-streamlit`.
   The custom fieldroom is a deliberate presentation-layer departure from the spec's
   Streamlit stack. Presentation mode cleans visible post handles/links and blurs detected
   faces. Browser checks covered all five pages and live text/image explanations. The existing B5
@@ -144,17 +144,17 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
 ### WP0 foundations
 
 - Added shared `Post`, `Prediction`, provenance, explanation and sitrep types in
-  `src/sakshi/types.py`.
+  `src/maledis/types.py`.
 - Added privacy-aware tweet normalization, robust RGB image loading, safe dataset image
-  paths and atomic artifact writes in `src/sakshi/text.py`, `images.py`, `paths.py` and
+  paths and atomic artifact writes in `src/maledis/text.py`, `images.py`, `paths.py` and
   `atomic.py`.
 - Added frozen, pinned CLIP ViT-B/16 feature extraction and sample-ID-indexed memory-mapped
-  cache in `src/sakshi/data/features.py`; wired `sakshi-data prepare features` into the
+  cache in `src/maledis/data/features.py`; wired `maledis-data prepare features` into the
   existing pipeline. The source checkpoint revision is fixed in that module.
 - Added strict nested YAML loading, deterministic seeds and run metadata in
-  `src/sakshi/config.py`.
+  `src/maledis/config.py`.
 - Added official selector assertions, classification and calibration metrics, bootstrap
-  intervals and tables in `src/sakshi/eval/`.
+  intervals and tables in `src/maledis/eval/`.
 - Added a gold-label `OraclePredictor` for later integration fixtures.
 - Added optional dependency groups in `pyproject.toml`; ignored generated `runs/` in
   `.gitignore`.
@@ -162,16 +162,16 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
 ### WP1 classifier core
 
 - Implemented BERTweet + frozen-CLIP token fusion, bidirectional cross-attention, learned
-  missing-modality tokens, modality gate and eight heads in `src/sakshi/models/fusion.py`.
+  missing-modality tokens, modality gate and eight heads in `src/maledis/models/fusion.py`.
   The BERTweet tower is called only for rows with text.
 - Implemented class-balanced masked focal loss, modality-dropout label masking, manifest
   batching, sample-ID cache alignment and 60/40 CrisisMMD/CIB sampling in
-  `src/sakshi/models/losses.py` and `data.py`.
+  `src/maledis/models/losses.py` and `data.py`.
 - Implemented hierarchical final decisions and abstention, checkpoint loading, live image
-  inference and manifest prediction tables in `src/sakshi/models/predict.py`.
+  inference and manifest prediction tables in `src/maledis/models/predict.py`.
 - Implemented dev temperature fitting with NLL fallback, review-threshold selection,
-  training, calibration and official test evaluation in `src/sakshi/models/`. The
-  `sakshi-model` CLI supports `train`, `calibrate`, `predict`, `evaluate`. The default
+  training, calibration and official test evaluation in `src/maledis/models/`. The
+  `maledis-model` CLI supports `train`, `calibrate`, `predict`, `evaluate`. The default
   config is `configs/classifier/full.yaml`.
 - Corrected the training loop's final partial gradient-accumulation group so it has the
   same update weight as a full group, keeps finite pending gradients across a skipped
@@ -184,8 +184,8 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
   the run, predicts, and writes calibration artifacts. A separate synthetic official-test
   fixture verifies all fixed selector sizes, raw versus predicted severity gating and
   hierarchy consistency.
-- Implemented B5 CLIP zero-shot in `src/sakshi/baselines/clip_zeroshot.py` and the
-  `sakshi-baselines clip-zeroshot` CLI. The exact Appendix E.8 prompts and pinned CLIP
+- Implemented B5 CLIP zero-shot in `src/maledis/baselines/clip_zeroshot.py` and the
+  `maledis-baselines clip-zeroshot` CLI. The exact Appendix E.8 prompts and pinned CLIP
   checkpoint score the full image cache; the final humanitarian/severity labels follow
   the common hierarchy. The first real run exposed a contradiction in humanitarian
   post-processing; a regression test caught the corrected edge case before the final run.
@@ -199,24 +199,24 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
 
 - Implemented all nine temporal status decisions, strict time visibility, same-tweet
   exclusion, two-tier pHash/CLIP matches and earliest dated origin selection in
-  `src/sakshi/provenance/detect.py`.
+  `src/maledis/provenance/detect.py`.
 - Implemented cache-aligned provenance index construction, real CLIP graphic scoring,
   vectorized candidate retrieval, live PIL-image checks and chronological event replay in
-  `src/sakshi/provenance/`. The `sakshi-provenance` CLI supports `build-index` and `replay`.
+  `src/maledis/provenance/`. The `maledis-provenance` CLI supports `build-index` and `replay`.
 - Tests cover every status, onset equality, graphic templates, undated matches, source
   ordering, cache alignment, live-image checks and replay order.
 - Corrected AIDR folder onsets to 00:00 UTC and resolved AIDR sample-query events from
   their folder IDs, as §8.2 requires. Exposed prepared provenance queries and candidate
   retrieval for efficient CLIP-threshold sweeps. Added all nine seeded benchmark image
-  transformations in `src/sakshi/provenance/transforms.py`, with deterministic tests.
+  transformations in `src/maledis/provenance/transforms.py`, with deterministic tests.
 - Built the real provenance index: 35,685 unique rows, 34,422 dated, 8,386 flagged
   graphics with the default 0.5 threshold. Replay of all seven CrisisMMD events completed:
   **18,083 queries**, including 574 `recycled` results. The generated status table is
   `reports/provenance/replay_summary.md`. An audit confirmed that every dated origin is
   strictly earlier than its query, every `recycled` origin predates its event onset, and
   every `duplicate` origin belongs to the query event.
-- Added `src/sakshi/provenance/benchmark.py`, the fixed-role injection plan and scoring,
-  threshold sweep, held-out report generation, and `sakshi-provenance benchmark` command.
+- Added `src/maledis/provenance/benchmark.py`, the fixed-role injection plan and scoring,
+  threshold sweep, held-out report generation, and `maledis-provenance benchmark` command.
   The full injection benchmark has not been run; its published metrics/figures do not yet
   exist. It needs substantial image inference compute. `matplotlib` was added to the ML
   extra and installed locally. A real seeded injected image was transformed, encoded,
@@ -224,7 +224,7 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
   report rendering produced all ten required PNG figures.
   The graphic threshold remains at its explicit 0.5 default pending tuning/validation.
 - Added blind two-rater label export and adjudication scoring in
-  `src/sakshi/provenance/labelling.py`, exposed as `sakshi-provenance label-export` and
+  `src/maledis/provenance/labelling.py`, exposed as `maledis-provenance label-export` and
   `label-score`. The real export selected **897 pairs** (including 50 graphics), wrote a
   blank reviewer sheet at `reports/provenance/labelling_sheet.csv`, and embedded 1,794
   thumbnails in the ignored 56.2 MB local viewer `runs/provenance/labelling.html` with
@@ -235,7 +235,7 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
 ### WP4 initial algorithms
 
 - Added sample-to-tweet rollup, conservative provenance exclusion, evidence-group union,
-  the fixed priority formula and selection diversity limits in `src/sakshi/aggregate/core.py`.
+  the fixed priority formula and selection diversity limits in `src/maledis/aggregate/core.py`.
 - Added pinned MiniLM text embeddings, category-local claim clustering, the 1,000-tweet cap,
   UTC windows and aggregate JSON writers in `clusters.py` and `replay.py`.
 - The real MiniLM model produced 384-dimensional vectors. The Sri Lanka rollup using B5
@@ -247,7 +247,7 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
 
 ### Changes
 
-- Added `sakshi-aggregate` (`src/sakshi/aggregate_cli.py`) and strict YAML configuration
+- Added `maledis-aggregate` (`src/maledis/aggregate_cli.py`) and strict YAML configuration
   at `configs/aggregation/default.yaml`. The default research mode is LOEO. Classifier
   `config.yaml` and `env.json` must identify the requested model and held-out event;
   the `heldout` fallback accepts only a main model's unified test rows.
@@ -302,11 +302,11 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
 - Audited every final artifact hash, selected tweet eligibility, sample membership, window
   boundaries, sequential P-IDs, the 25/8/2 diversity caps, and eligible-only severity counts.
   All passed. A real CLI rerun verified the completed artifacts without loading MiniLM again.
-- Earlier exploratory outputs remain under `/private/tmp/sakshi_aggregate_check`,
+- Earlier exploratory outputs remain under `/private/tmp/maledis_aggregate_check`,
   `runs/aggregate/demo/` and `runs/aggregate/build-20261024/`; use only the final path above
   for this session's handoff. No existing data was deleted.
 - **107 tests passed** with no dataset download required. Ruff lint, format checks and
-  `git diff --check` passed. A wheel was built under `/private/tmp/sakshi-wheel-check`;
+  `git diff --check` passed. A wheel was built under `/private/tmp/maledis-wheel-check`;
   its packet schema and CLI entries were verified. No commits were created in this session.
 
 ## Session — 2026-10-24: reproducible hosted classifier workflow
@@ -321,12 +321,12 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
 - Added `docs/GPU_TRAINING.md`; updated README and relevant spec sections for the CLI,
   pinned encoder, recovery files and private source-bundle workflow. A source snapshot
   replaces the need for a private Git clone token; the spec still allows cloning.
-- Added `sakshi-gpu` and `compute/{bootstrap,bundle,files,preflight,runner}.py`. The bundle
+- Added `maledis-gpu` and `compute/{bootstrap,bundle,files,preflight,runner}.py`. The bundle
   allowlists source/docs/configs/tests/notebook plus exactly four prepared files. It
   records original Git identity and every file's size/SHA256; bootstrap checks all bytes
   using the standard library before pip/imports, rejects unsafe paths and stale/changed
   workspace source, and leaves the large arrays on the read-only input mount.
-- Added `SAKSHI_PROCESSED_DIR` relocation in `paths.py`, set before package imports.
+- Added `MALEDIS_PROCESSED_DIR` relocation in `paths.py`, set before package imports.
   `config.environment` preserves original source identity when running the staged
   snapshot without Git, including hosts without a Git executable.
 - Preflight checks exact sample-ID coverage, cache shape/dtype/availability, every value's
@@ -341,7 +341,7 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
   The default full config remains batch 32. Smoke uses the actual microbatch and pads
   text to 128 tokens; it checks head shapes/gates and real updates for both, text-only
   and image-only inputs. CUDA memory failure requests an explicit config change.
-- Added `models/state.py` and `sakshi-model train --resume`: atomic `last.pt` includes
+- Added `models/state.py` and `maledis-model train --resume`: atomic `last.pt` includes
   current/best model, optimizer, scheduler, AMP scaler, sampler and CPU/CUDA/MPS/Python/
   NumPy RNG states, records and early-stop state. Resume checks saved config, manifest,
   feature bytes, training implementation and key runtime versions/device identity.
@@ -355,7 +355,7 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
 - Added `tokenization.json` with normalized text/truncation counts per split, and
   `training_summary.json` with best/completed epochs, wall/epoch compute times, precision,
   effective batch and peak CUDA memory. Model/data/source hashes are in `inputs.json`.
-- Added a final-evaluation wrapper used by both `sakshi-model evaluate` and `sakshi-gpu
+- Added a final-evaluation wrapper used by both `maledis-model evaluate` and `maledis-gpu
   final-evaluate`. It freezes model/config/calibration/maps/data/bootstrap hashes before
   scoring, verifies/reuses completed results, and recovers publication interruptions.
   Frozen runs cannot resume or recalibrate. Global official scoring rejects LOEO because
@@ -378,8 +378,8 @@ changes. The detailed requirements remain in [`SAKSHI_design_spec_v2.md`](../SAK
   bootstrap cell executed in an isolated Python process against a synthetic bundle.
   **The notebook's hosted CUDA cells have not been executed.**
 - Ruff lint/format and `git diff --check` passed. A wheel under
-  `/private/tmp/sakshi-gpu-wheel-check` was inspected for the new modules, schema and
-  `sakshi-gpu` entry point; the installed CLI help was exercised.
+  `/private/tmp/maledis-gpu-wheel-check` was inspected for the new modules, schema and
+  `maledis-gpu` entry point; the installed CLI help was exercised.
 - The real full-array preflight passed: **35,685 usable images**, **19,896 training** /
   **5,720 dev** rows; all eight training-label counts and five official-selector counts
   match the fixed release. No official predictions or metrics were computed.
@@ -421,17 +421,17 @@ milestone: WP3 Integrated Gradients, Grad-CAM, faithfulness and same-model packe
   completed Kaggle phone verification to unlock accelerator and Internet controls.
   No API keys, phone numbers or SMS codes were read or stored.
 - Uploaded and created the **private** dataset
-  `https://www.kaggle.com/datasets/varun0636/sakshi-gpu-inputs-20261024`.
+  `https://www.kaggle.com/datasets/imLLUSION/maledis-gpu-inputs-20261024`.
   Version 1 finished processing: **112 files / 2.82 GB**, with `prepared/`, `source/`,
   `bundle.json`, `preflight.json` and `SHA256SUMS` intact.
 - Imported `notebooks/train_classifier_kaggle.ipynb` into the **private** notebook
-  `https://www.kaggle.com/code/varun0636/sakshi-classifier-seed-0` and attached that
+  `https://www.kaggle.com/code/imLLUSION/maledis-classifier-seed-0` and attached that
   private dataset. Selected **GPU T4 x2**, enabled Internet, and retained the default
   **full config / seed 0 / batch 32 / final evaluation disabled**. The trainer uses
   one CUDA device. Kaggle reported 30 GPU hours available at setup.
 - Submitted **Version 1**, named `seed0 train and dev calibration`, using **Save & Run
   All (Commit)** with GPU execution. Run URL:
-  `https://www.kaggle.com/code/varun0636/sakshi-classifier-seed-0?scriptVersionId=361702408`.
+  `https://www.kaggle.com/code/imLLUSION/maledis-classifier-seed-0?scriptVersionId=361702408`.
   Startup verified all bundled bytes at the mounted path, installed the package against
   hosted Python 3.13 / PyTorch 2.11.0+cu128 / Transformers 5.16.1, and passed data preflight.
   The real CUDA smoke passed all three modality patterns at batch 32 / 128 padded tokens:
@@ -476,7 +476,7 @@ milestone: WP3 Integrated Gradients, Grad-CAM, faithfulness and same-model packe
   Chrome named it `~/Downloads/full-s0-20261024-062724.zip.zip`; after verifying the
   hash, copied it to its declared `.zip.part001` name. Saved the exact exported JSON
   inventory from Kaggle's file page under `runs/transfer/kaggle-output-361702408/`.
-  `sakshi-gpu restore` verified the part, archive member list and all **16 artifact
+  `maledis-gpu restore` verified the part, archive member list and all **16 artifact
   hashes**, then published `runs/classifier/full-s0-20261024-062724/`.
   Checkpoint SHA256: `3c1219674106656eba6bf7e3a3ecfbb04ece0c16c81df35e88dd21f794371e53`.
   The best checkpoint is 599,224,881 bytes; `last.pt` remains on Kaggle and was excluded
@@ -488,7 +488,7 @@ milestone: WP3 Integrated Gradients, Grad-CAM, faithfulness and same-model packe
   inference check took 6.04s including model load; it is not a serving-latency benchmark.
   Audit files: `artifact_audit.json` and `local_inference_check.json` in the transfer
   folder. The first offline attempt used an empty default Hugging Face cache; rerunning
-  with the existing `HF_HOME=/private/tmp/sakshi_hf_cache` succeeded without downloads.
+  with the existing `HF_HOME=/private/tmp/maledis_hf_cache` succeeded without downloads.
 - Updated the current README status, GPU guide (account verification, ZIP upload and
   browser filename handling), measured compute figures in spec §6.2, and the
   dev run report. Model/data files and detailed session state remain ignored by Git.
@@ -502,10 +502,10 @@ milestone: WP3 Integrated Gradients, Grad-CAM, faithfulness and same-model packe
 
 ### Implementation
 
-- Added `src/sakshi/explain/` modules for single-post input/gradient management, IG,
+- Added `src/maledis/explain/` modules for single-post input/gradient management, IG,
   Grad-CAM, packet construction, caption-cache reads, face-blurred rendering,
   faithfulness, randomisation sanity, reporting and workflow/protocol handling.
-  `sakshi-explain` now exposes **ig, gradcam, packets, faithfulness, sanity**. Updated
+  `maledis-explain` now exposes **ig, gradcam, packets, faithfulness, sanity**. Updated
   the `xai` dependency group and installed it without changing PyTorch or NumPy.
 - IG targets the predicted uncalibrated fused-head logit at BERTweet's word embeddings,
   holding image input fixed. It uses 50/150 steps, internal batch 16 and records delta,
@@ -574,7 +574,7 @@ milestone: WP3 Integrated Gradients, Grad-CAM, faithfulness and same-model packe
   The opt-in private-data test separately **passed on five real dev images** using
   existing cached weights. Ruff lint/format, package dependency checks and whitespace
   checks passed. Built and inspected a wheel under
-  `/private/tmp/sakshi-wp3-wheel-check-final`: all 12 explanation modules, schema,
+  `/private/tmp/maledis-wp3-wheel-check-final`: all 12 explanation modules, schema,
   CLI and console entry point are present.
 - Final private validation root: **`runs/explain/wp3-verified-20261024/`**. The packet
   selector contains three dev posts chosen using informativeness, available modalities
@@ -609,7 +609,7 @@ milestone: WP3 Integrated Gradients, Grad-CAM, faithfulness and same-model packe
 
 ## Session — 2026-10-24: WP5 verified generation pipeline
 
-- Implemented `sakshi-generate` with the Appendix E.2 prompt/schema, Ollama structured
+- Implemented `maledis-generate` with the Appendix E.2 prompt/schema, Ollama structured
   output and CUDA HF Qwen backends, a request-keyed raw/parsed cache, two JSON retries,
   explicit generation failures, post blocks that escape input text, and a model-tokenizer
   prompt budget. The default config is `configs/generation/sitrep.yaml`.
@@ -677,7 +677,7 @@ milestone: WP3 Integrated Gradients, Grad-CAM, faithfulness and same-model packe
 
 ## How to resume in another chat
 
-Read this log, `README.md` and the relevant section of `SAKSHI_design_spec_v2.md`. Inspect
+Read this log, `README.md` and the relevant section of `MALEDIS_design_spec_v2.md`. Inspect
 `git status --short` and the feature-cache index before running any expensive job. The
 latest committed packet-planning checkpoint is `e94508a`; inspect the working tree and
 current log before changing code frozen into an explanation protocol. For the GPU
@@ -733,7 +733,7 @@ an old training recovery checkpoint.
   `reports/results/experiments_three_seed.md`. The A4 and B4 DMD severity comparisons
   now include an equal-coverage forced-argmax row; ordinary gated-versus-ungated
   differences must not be interpreted as isolated gains in discrimination.
-- The private B6 zero-shot VLM job `varun0636/sakshi-b6-vlm-zero-shot` is still running
+- The private B6 zero-shot VLM job `imLLUSION/maledis-b6-vlm-zero-shot` is still running
   on Kaggle. Do not report B6 metrics until its full 6,939-post output has been
   downloaded and checked against the frozen official selector union.
 - The local Ollama sitrep run stopped after five Harvey windows because the laptop

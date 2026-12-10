@@ -17,7 +17,7 @@ select a different scope. Each model/event output is immutable once completed;
 use a separate model run for a different window of an already published event.
 Omit `--generate` to prepare evidence without an LLM call. Preparation artifacts
 remain under ignored `runs/local-generation/`; completed sitreps are discovered
-by the website after restarting `sakshi-app`.
+by the website after restarting `maledis-app`.
 
 This is a demonstration, not the LOEO study: classifier calibration and provenance
 threshold tuning are pending. Disaster type is unavailable in the CIB-free model.

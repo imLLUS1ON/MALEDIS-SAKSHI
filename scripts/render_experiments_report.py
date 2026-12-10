@@ -8,11 +8,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
-from sakshi.data import labels
-from sakshi.eval import metrics, selectors
-from sakshi.models.comparison import TASKS, _prediction
+from maledis import paths
+from maledis.compute.files import hash_file
+from maledis.data import labels
+from maledis.eval import metrics, selectors
+from maledis.models.comparison import TASKS, _prediction
 
 VARIANTS = {
     "A1 no cross-attention": "a1_no_cross_attention",

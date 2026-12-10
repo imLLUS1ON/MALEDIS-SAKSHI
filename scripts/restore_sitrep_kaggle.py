@@ -11,9 +11,9 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
-from sakshi.generate.reports import summary
+from maledis import paths
+from maledis.compute.files import hash_file
+from maledis.generate.reports import summary
 
 EVENTS = {"hurricane_harvey", "hurricane_maria", "mexico_earthquake"}
 WINDOW = re.compile(r"\d{8}T\d{6}Z\.json")

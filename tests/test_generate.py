@@ -7,18 +7,18 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from sakshi import paths
-from sakshi.explain.captions import CaptionCache
-from sakshi.generate.audit import export_audit, score_audit
-from sakshi.generate.captions import generate_captions
-from sakshi.generate.lexicons import CASUALTY, NO_DAMAGE, SEVERE, terms
-from sakshi.generate.llm import CachedLLM, GenerationFailure, OllamaClient, cache_key
-from sakshi.generate.numbers import extract, unsupported
-from sakshi.generate.prompts import SITREP_SCHEMA
-from sakshi.generate.rationale import explain_post
-from sakshi.generate.sitrep import generate_sitrep
-from sakshi.generate.verify import Verifier, split_sentences
-from sakshi.generate.workflow import GenerateConfig, _hash, _selected, build_evaluation_plan, run_sitreps
+from maledis import paths
+from maledis.explain.captions import CaptionCache
+from maledis.generate.audit import export_audit, score_audit
+from maledis.generate.captions import generate_captions
+from maledis.generate.lexicons import CASUALTY, NO_DAMAGE, SEVERE, terms
+from maledis.generate.llm import CachedLLM, GenerationFailure, OllamaClient, cache_key
+from maledis.generate.numbers import extract, unsupported
+from maledis.generate.prompts import SITREP_SCHEMA
+from maledis.generate.rationale import explain_post
+from maledis.generate.sitrep import generate_sitrep
+from maledis.generate.verify import Verifier, split_sentences
+from maledis.generate.workflow import GenerateConfig, _hash, _selected, build_evaluation_plan, run_sitreps
 
 
 class Scorer:

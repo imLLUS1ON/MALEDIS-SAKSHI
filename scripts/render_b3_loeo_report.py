@@ -7,8 +7,8 @@ import json
 import numpy as np
 from render_loeo_report import EVENTS, metric
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
+from maledis import paths
+from maledis.compute.files import hash_file
 
 
 def render() -> str:

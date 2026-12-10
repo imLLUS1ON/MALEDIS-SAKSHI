@@ -6,8 +6,8 @@ import json
 
 import numpy as np
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
+from maledis import paths
+from maledis.compute.files import hash_file
 
 EVENTS = (
     "srilanka_floods",

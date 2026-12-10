@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from sakshi import paths
-from sakshi.compute.files import hash_file
-from sakshi.explain.common import MAIN_HEADS
-from sakshi.explain.reports import write_report
-from sakshi.explain.workflow import stratified_ids
+from maledis import paths
+from maledis.compute.files import hash_file
+from maledis.explain.common import MAIN_HEADS
+from maledis.explain.reports import write_report
+from maledis.explain.workflow import stratified_ids
 
 COUNTS = {"faithfulness": 500, "sanity": 100}
 ROOT = paths.REPO / "runs/explain/formal"

@@ -1,6 +1,6 @@
 """Dataset chronology remains usable before the research artifacts exist."""
 
-from sakshi.app import web_server as web
+from maledis.app import web_server as web
 
 
 def test_preview_utc_windows_tweet_rollup_and_unknown_results(monkeypatch):

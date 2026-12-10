@@ -1,5 +1,5 @@
 # Datasets and derived data are large and licensed separately; never commit them.
-# Anchored to the repository root so the source package src/sakshi/data/ is not ignored.
+# Anchored to the repository root so the source package src/maledis/data/ is not ignored.
 /data/
 /runs/
 /build/
@@ -8,11 +8,11 @@
 /reports/generation/*_sheet.csv
 
 # Presenter-only material is kept outside this public repository.
-/docs/SAKSHI_FIELD_MANUAL.md
-/docs/SAKSHI_EVALUATION_SCRIPT.md
+/docs/MALEDIS_FIELD_MANUAL.md
+/docs/MALEDIS_EVALUATION_SCRIPT.md
 /docs/demo/
-/output/pdf/SAKSHI_Field_Manual.pdf
-/output/pdf/SAKSHI_Evaluation_Script.pdf
+/output/pdf/MALEDIS_Field_Manual.pdf
+/output/pdf/MALEDIS_Evaluation_Script.pdf
 /scripts/build_field_manual_pdf.py
 /scripts/build_evaluation_script_pdf.py
 

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 370" role="img" aria-labelledby="title desc">
-  <title id="title">SAKSHI — evidence with context</title>
+  <title id="title">MALEDIS — evidence with context</title>
   <desc id="desc">Navy fieldroom cover with a cobalt evidence trail from post to human review.</desc>
   <defs>
     <pattern id="grid" width="54" height="54" patternUnits="userSpaceOnUse">
@@ -20,9 +20,9 @@
     <circle cx="27" cy="27" r="7" fill="#4368ff"/>
   </g>
   <text x="145" y="75" fill="#a8c8ff" font-family="Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="3">THE FIELDROOM / LOCAL INTELLIGENCE</text>
-  <text x="67" y="225" fill="#eef3fb" font-family="Georgia, 'Times New Roman', serif" font-size="128" letter-spacing="-8">SAKSHI</text>
+  <text x="67" y="225" fill="#eef3fb" font-family="Georgia, 'Times New Roman', serif" font-size="112" letter-spacing="-6">MALEDIS</text>
   <text x="72" y="294" fill="#4368ff" font-family="Georgia, 'Times New Roman', serif" font-size="42" font-style="italic">Evidence with context.</text>
-  <text x="72" y="342" fill="#a8c8ff" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2">SITUATIONAL AWARENESS THROUGH KNOWLEDGE SYNTHESIS AND HUMAN-INTERPRETABLE AI</text>
+  <text x="72" y="342" fill="#a8c8ff" font-family="Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4">MULTI-TASK AI WITH LLM-BASED EXPLAINABLE DISASTER INTELLIGENCE FROM SOCIAL MEDIA</text>
   <text x="922" y="74" fill="#a8c8ff" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2.5">FROM A POST TO A DECISION</text>
   <path d="M951 117V324" stroke="#a8c8ff" stroke-opacity=".55" stroke-width="2"/>
   <g font-family="Arial, sans-serif" font-weight="700" letter-spacing="2">

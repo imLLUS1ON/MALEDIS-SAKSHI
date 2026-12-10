@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from sakshi import setup_cli
+from maledis import setup_cli
 
 
 def _make_fake_frozen_run(root: Path, run_name: str = "full-s0-20261204-223226") -> Path:

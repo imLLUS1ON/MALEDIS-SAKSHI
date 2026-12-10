@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
-from sakshi.data import labels
-from sakshi.data.events import EVENTS, snowflake_time
+from maledis.data import labels
+from maledis.data.events import EVENTS, snowflake_time
 
 _EPOCH_MS = 1288834974657
 

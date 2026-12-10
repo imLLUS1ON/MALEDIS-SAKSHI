@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sakshi.config import load
-from sakshi.provenance.benchmark import (
+from maledis.config import load
+from maledis.provenance.benchmark import (
     BenchmarkConfig,
     Outcome,
     _write_report,
@@ -15,7 +15,7 @@ from sakshi.provenance.benchmark import (
     positive_pool,
     score_case,
 )
-from sakshi.types import ProvStatus
+from maledis.types import ProvStatus
 
 
 class MiniIndex:

@@ -13,7 +13,7 @@ JOBS = ROOT / "runs/transfer/kaggle_jobs"
 OUTPUTS = ROOT / "runs/transfer/kaggle_outputs"
 RUNS = ROOT / "runs/classifier"
 KAGGLE = ROOT / ".venv/bin/kaggle"
-GPU = ROOT / ".venv/bin/sakshi-gpu"
+GPU = ROOT / ".venv/bin/maledis-gpu"
 
 
 def command(args: list[object], *, timeout: int = 300) -> str:

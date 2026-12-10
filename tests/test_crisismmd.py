@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from sakshi.data import crisismmd
+from maledis.data import crisismmd
 
 _TWEET_A = str(905960092822003712)  # Harvey, 2017-09-08
 _TWEET_B = str(917791291823591425)  # California wildfires, 2017-10-10

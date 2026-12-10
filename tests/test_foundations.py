@@ -4,10 +4,10 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from sakshi import paths
-from sakshi.images import load_rgb
-from sakshi.text import clean_for_display, normalise_for_model
-from sakshi.types import ProvStatus
+from maledis import paths
+from maledis.images import load_rgb
+from maledis.text import clean_for_display, normalise_for_model
+from maledis.types import ProvStatus
 
 
 def test_image_file_uses_dataset_root_and_rejects_escape(monkeypatch, tmp_path):

@@ -260,7 +260,7 @@ def build() -> Path:
     )
     notebook.cells = [
         nbformat.v4.new_markdown_cell(
-            "# SAKSHI B6 · zero-shot VLM\n\nPrivate official-test inference with the Appendix E.7 prompt. "
+            "# MALEDIS B6 · zero-shot VLM\n\nPrivate official-test inference with the Appendix E.7 prompt. "
             "The pinned 7B model uses 4-bit NF4 weights on T4; a 3B fallback is used only after GPU out-of-memory. "
             "This notebook does not train or calibrate on test labels."
         ),
@@ -271,12 +271,12 @@ def build() -> Path:
     for index, cell in enumerate(notebook.cells):
         if cell.cell_type == "code":
             compile(cell.source, f"b6-cell-{index}", "exec")
-    path = JOB / "sakshi-b6-vlm.ipynb"
+    path = JOB / "maledis-b6-vlm.ipynb"
     nbformat.validate(notebook)
     nbformat.write(notebook, path)
     metadata = {
-        "id": "varun0636/sakshi-b6-vlm-zero-shot",
-        "title": "SAKSHI B6 VLM zero shot",
+        "id": "imLLUSION/maledis-b6-vlm-zero-shot",
+        "title": "MALEDIS B6 VLM zero shot",
         "code_file": path.name,
         "language": "python",
         "kernel_type": "notebook",
@@ -285,7 +285,7 @@ def build() -> Path:
         "enable_tpu": False,
         "enable_internet": True,
         "keywords": ["gpu"],
-        "dataset_sources": ["varun0636/sakshi-gpu-inputs-20261025", "varun0636/sakshi-vlm-images-20261026"],
+        "dataset_sources": ["imLLUSION/maledis-gpu-inputs-20261025", "imLLUSION/maledis-vlm-images-20261026"],
         "kernel_sources": [],
         "competition_sources": [],
         "model_sources": [],
