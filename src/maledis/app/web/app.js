@@ -13,6 +13,8 @@ const state = {
   playing: false,
   speed: 1,
   timer: null,
+  replayWindowCount: 1,
+  replayCache: new Map(),
   classify: null,
   explanations: {},
   selectedXaiHead: null,
@@ -80,7 +82,11 @@ function plainOriginStatus(status) {
     novel: { text: "No earlier match in local archive", tone: "ok" },
     unverified: { text: "Origin uncertain — needs review", tone: "warn" },
   };
-  return map[String(status || "").toLowerCase()] || {
+  const key = String(status || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "_");
+  return map[key] || {
     text: displayName(status || "Unknown"),
     tone: "neutral",
   };
@@ -219,7 +225,8 @@ function changePage(page) {
   }
   state.page = page;
   state.playing = false;
-  clearInterval(state.timer);
+  clearTimeout(state.timer);
+  state.timer = null;
   document
     .querySelectorAll(".nav-tab")
     .forEach((b) => b.classList.toggle("active", b.dataset.page === page));
@@ -1104,24 +1111,40 @@ function replayHtml(data) {
   );
 }
 
-function startPlayback() {
-  clearInterval(state.timer);
-  if (state.playing) {
-    state.timer = setInterval(() => {
-      const chosen = state.bootstrap.events.find((e) => e.id === state.event);
-      state.window = (state.window + 1) % (chosen?.windows || 1);
-      renderReplay();
-    }, 1100 / state.speed);
-  }
+function schedulePlayback() {
+  clearTimeout(state.timer);
+  state.timer = null;
+  if (!state.playing || state.page !== "replay") return;
+  state.timer = setTimeout(() => {
+    if (!state.playing || state.page !== "replay") return;
+    const chosen = state.bootstrap.events.find((e) => e.id === state.event);
+    const totalWindows = state.replayWindowCount || chosen?.windows || 1;
+    state.window = (state.window + 1) % totalWindows;
+    renderReplay();
+  }, 1100 / state.speed);
 }
 
 async function renderReplay() {
   const version = ++requestVersion;
   const y = window.scrollY;
-  loading("Loading event timeline…");
+  clearTimeout(state.timer);
+  state.timer = null;
+  if (!view.querySelector("#replay-event")) {
+    loading("Loading event timeline…");
+  }
+  const cacheKey = `${state.event}|${state.window}|${state.lens}|${presentation.checked}`;
   try {
-    const data = await api("/api/replay?" + params({ event: state.event, window: state.window, lens: state.lens }));
+    let data = state.replayCache.get(cacheKey);
+    if (!data) {
+      data = await api("/api/replay?" + params({ event: state.event, window: state.window, lens: state.lens }));
+      if (version !== requestVersion) return;
+      state.replayCache.set(cacheKey, data);
+      if (state.replayCache.size > 64) {
+        state.replayCache.delete(state.replayCache.keys().next().value);
+      }
+    }
     if (version !== requestVersion) return;
+    state.replayWindowCount = data.window_count || 1;
     view.innerHTML = replayHtml(data);
     if (y > 200) window.scrollTo(0, y);
 
@@ -1149,17 +1172,32 @@ async function renderReplay() {
     document.querySelectorAll("[data-speed]").forEach((b) =>
       b.addEventListener("click", () => {
         state.speed = Number(b.dataset.speed);
-        startPlayback();
-        renderReplay();
+        document
+          .querySelectorAll("[data-speed]")
+          .forEach((btn) => btn.classList.toggle("active", Number(btn.dataset.speed) === state.speed));
+        if (state.playing) schedulePlayback();
       }),
     );
     document.getElementById("play-button")?.addEventListener("click", () => {
       state.playing = !state.playing;
-      startPlayback();
       const pb = document.getElementById("play-button");
       if (pb) pb.textContent = state.playing ? "Pause" : "Play";
+      if (state.playing) {
+        schedulePlayback();
+      } else {
+        clearTimeout(state.timer);
+        state.timer = null;
+      }
     });
+
+    if (state.playing && state.page === "replay") {
+      schedulePlayback();
+    }
   } catch (err) {
+    if (version !== requestVersion) return;
+    state.playing = false;
+    clearTimeout(state.timer);
+    state.timer = null;
     view.innerHTML = banner("bad", "Could not load event timeline", err.message);
   }
 }
@@ -1261,7 +1299,9 @@ function sitrepHtml(data) {
 
 async function renderSitrep() {
   const version = ++requestVersion;
-  loading("Loading verified report…");
+  if (!view.querySelector("#sitrep-event")) {
+    loading("Loading verified report…");
+  }
   try {
     const data = await api("/api/sitrep?" + params({ event: state.event, window: state.sitrepWindow }));
     if (version !== requestVersion) return;
@@ -1412,7 +1452,9 @@ function reviewHtml(data) {
 
 async function renderReview() {
   const version = ++requestVersion;
-  loading("Loading human review queue…");
+  if (!view.querySelector(".review-list") && !view.querySelector("[data-review-source]")) {
+    loading("Loading human review queue…");
+  }
   try {
     const data = await api(
       "/api/review?" + params({ source: state.reviewSource, lens: state.reviewLens }),
@@ -1594,7 +1636,9 @@ function resultsHtml(data) {
 
 async function renderResults() {
   const version = ++requestVersion;
-  loading("Loading accuracy reports…");
+  if (!view.querySelector("[data-report]")) {
+    loading("Loading accuracy reports…");
+  }
   try {
     const data = await api("/api/results?" + params({ report: state.report || "" }));
     if (version !== requestVersion) return;
@@ -1669,6 +1713,7 @@ presentation.addEventListener("change", () => {
   state.briefingAnalysis = null;
   state.featuredCase = null;
   state.briefingSitrep = null;
+  state.replayCache.clear();
   notify(
     presentation.checked
       ? "Blur Faces enabled. Re-run a post to refresh blurred images."

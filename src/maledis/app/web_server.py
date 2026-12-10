@@ -115,17 +115,34 @@ def _summary() -> dict:
     sources = _aggregates()
     reports = data.report_files(ROOT)
     checkpoint = data.classifier_run(ROOT)
+    events = []
+    for event, source in sources.items():
+        if _use_preview_timeline(event, source):
+            events.append(
+                {
+                    "id": event,
+                    "name": _event_name(event),
+                    "windows": len(_preview_windows(event)),
+                    "evidence_ready": False,
+                }
+            )
+        else:
+            events.append(
+                {
+                    "id": event,
+                    "name": _event_name(event),
+                    "windows": len(source.windows),
+                    "evidence_ready": source.evidence_ready,
+                }
+            )
+    events.extend(
+        {"id": event, "name": _event_name(event), "windows": len(_preview_windows(event)), "evidence_ready": False}
+        for event in EVENTS
+        if event not in sources and _preview_windows(event)
+    )
     return {
         "classifier": bool(checkpoint),
-        "events": [
-            {"id": event, "name": _event_name(event), "windows": len(source.windows), "evidence_ready": source.evidence_ready}
-            for event, source in sources.items()
-        ]
-        + [
-            {"id": event, "name": _event_name(event), "windows": len(_preview_windows(event)), "evidence_ready": False}
-            for event in EVENTS
-            if event not in sources and _preview_windows(event)
-        ],
+        "events": events,
         "sitrep_events": [_event_name(event) for event in _sitreps()],
         "report_count": len(reports),
         "provenance_events": len(list((ROOT / "data" / "processed" / "provenance").glob("replay_*.parquet"))),
@@ -206,6 +223,25 @@ def _featured_analysis(presentation: bool) -> dict:
     )
 
 
+def _use_preview_timeline(event: str, source: data.AggregateSource | None) -> bool:
+    if source is None:
+        return True
+    if len(source.windows) <= 1 and "local-generation" in source.directory.parts:
+        return len(_preview_windows(event)) > 1
+    return False
+
+
+@lru_cache(maxsize=1)
+def _prediction_lookup() -> dict[str, dict]:
+    frame, _ = _predictions()
+    if frame.empty or "sample_id" not in frame:
+        return {}
+    cols = [
+        c for c in ("sample_id", "informative_label", "humanitarian_label", "severity_label", "abstain", "model_id") if c in frame
+    ]
+    return {str(row["sample_id"]): row for row in frame[cols].to_dict("records")}
+
+
 @lru_cache(maxsize=7)
 def _preview_windows(event: str) -> tuple[tuple[pd.Timestamp, pd.DataFrame], ...]:
     """Build UTC chronology from dataset posts, without inventing model outputs."""
@@ -219,11 +255,33 @@ def _preview_windows(event: str) -> tuple[tuple[pd.Timestamp, pd.DataFrame], ...
     frame = frame.dropna(subset=["posted_at"]).sort_values(["posted_at", "sample_id"], kind="stable")
     # One observed post per tweet; missing tweet IDs remain independent samples.
     frame["post_key"] = frame.tweet_id.where(frame.tweet_id.notna(), frame.sample_id)
-    frame = frame.drop_duplicates("post_key")
+    grouped_ids = frame.groupby("post_key", sort=False)["sample_id"].apply(lambda s: [str(v) for v in s]).to_dict()
+    frame = frame.drop_duplicates("post_key").copy()
     if frame.empty:
         return ()
+    frame["sample_ids"] = frame["post_key"].map(grouped_ids)
     days = pd.date_range(frame.posted_at.min().floor("D"), frame.posted_at.max().floor("D"), freq="D")
     return tuple((day, frame.loc[(frame.posted_at >= day) & (frame.posted_at < day + pd.Timedelta(days=1))]) for day in days)
+
+
+def _match_provenance(sample_ids: list[str], origins: dict[str, dict]) -> dict | None:
+    matched = [origins[sid] for sid in sample_ids if sid in origins]
+    if not matched:
+        return None
+    for row in matched:
+        if row.get("status") == "recycled":
+            return row
+    for row in matched:
+        if row.get("status") in _LIVE_FLAGGED_ORIGINS:
+            return row
+    return matched[0]
+
+
+def _match_prediction(sample_ids: list[str], preds: dict[str, dict]) -> dict | None:
+    for sid in sample_ids:
+        if sid in preds:
+            return preds[sid]
+    return None
 
 
 def _preview_replay(event: str, index: int, lens: str, presentation: bool) -> dict:
@@ -231,48 +289,108 @@ def _preview_replay(event: str, index: int, lens: str, presentation: bool) -> di
     if not windows:
         return {"available": False, "message": "No dated event posts are available locally.", "command": "maledis-data prepare"}
     index = min(max(index, 0), len(windows) - 1)
+    replay_frame = _replay(event)
+    origins = {str(row["post_id"]): row for row in replay_frame.to_dict("records")} if not replay_frame.empty else {}
+    preds = _prediction_lookup()
+
+    has_any_prov = False
+    has_any_preds = False
+    model_name = "Dataset chronology (analysis pending)"
+    timeline = []
+    day_totals: list[tuple[int, int, int, int]] = []
+    current_enriched: list[tuple[dict, dict | None, dict | None]] = []
+
+    for day_idx, (day, rows) in enumerate(windows):
+        recycled_count = 0
+        informative_count = 0
+        review_count = 0
+        records = rows.to_dict("records")
+        for row in records:
+            sids = [str(s) for s in (row.get("sample_ids") or [row["sample_id"]])]
+            origin = _match_provenance(sids, origins) if origins else None
+            pred = _match_prediction(sids, preds) if preds else None
+            if origin is not None:
+                has_any_prov = True
+                if origin.get("status") == "recycled":
+                    recycled_count += 1
+            if pred is not None:
+                has_any_preds = True
+                if _known(pred.get("model_id")):
+                    model_name = str(pred["model_id"])
+                if pred.get("informative_label") == "informative":
+                    informative_count += 1
+                if bool(pred.get("abstain")):
+                    review_count += 1
+            if day_idx == index:
+                current_enriched.append((row, origin, pred))
+        timeline.append({"date": day.strftime("%Y-%m-%d"), "count": len(records), "recycled": recycled_count})
+        day_totals.append((len(records), informative_count, recycled_count, review_count))
+
     begin, frame = windows[index]
-    feed = frame if lens == "all" else frame.iloc[:0]
+    flagged_statuses = {"recycled", "cross_event_concurrent", "match_undated", "template_match"}
+    if lens == "flagged":
+        shown = [(r, o, p) for r, o, p in current_enriched if o is not None and o.get("status") in flagged_statuses]
+    elif lens == "severe":
+        shown = [(r, o, p) for r, o, p in current_enriched if p is not None and p.get("severity_label") == "severe_damage"]
+    else:
+        shown = current_enriched
+
+    cards = []
+    for row, origin, pred in shown[:8]:
+        prov_status = _known(origin.get("status")) if origin else None
+        is_recycled = prov_status == "recycled"
+        origin_id = str(origin.get("origin_post_id")) if is_recycled and _known(origin.get("origin_post_id")) else ""
+        status_text = (
+            prov_status.replace("_", " ")
+            if prov_status
+            else (
+                "Origin not assessed"
+                if not has_any_prov
+                else ("origin unassessed" if _known(row.get("image_path")) else "no image")
+            )
+        )
+        cards.append(
+            {
+                "text": display_text(_known(row.get("text")) or "Image-only post"),
+                "time": row["posted_at"].strftime("%Y-%m-%d %H:%M"),
+                "category": _human(pred.get("humanitarian_label")) if pred else "Classification pending",
+                "severity": _human(pred.get("severity_label")) if pred and _known(pred.get("severity_label")) else None,
+                "status": status_text,
+                "recycled": is_recycled,
+                "image": _thumbnail(str(row["sample_id"]), presentation),
+                "origin_image": _thumbnail(origin_id, presentation) if origin_id else None,
+                "origin_event": _event_name(origin.get("origin_event")) if is_recycled else None,
+                "origin_date": str(origin.get("origin_first_seen"))[:16] if is_recycled else None,
+            }
+        )
+
+    cum = day_totals[: index + 1]
     return {
         "available": True,
         "event": _event_name(event),
-        "model": "Dataset chronology (analysis pending)",
+        "model": model_name,
         "evidence_ready": False,
         "preview_kind": "dataset",
         "window": index,
         "window_count": len(windows),
         "start": begin.strftime("%d %b %Y · %H:%M UTC"),
         "end": (begin + pd.Timedelta(days=1)).strftime("%d %b %Y · %H:%M UTC"),
-        "timeline": [{"date": day.strftime("%Y-%m-%d"), "count": len(rows), "recycled": 0} for day, rows in windows],
+        "timeline": timeline,
         "counts": {
-            "posts": sum(len(rows) for _, rows in windows[: index + 1]),
-            "informative": None,
-            "recycled": None,
-            "review": None,
+            "posts": sum(item[0] for item in cum),
+            "informative": sum(item[1] for item in cum) if has_any_preds else None,
+            "recycled": sum(item[2] for item in cum) if has_any_prov else None,
+            "review": sum(item[3] for item in cum) if has_any_preds else None,
         },
         "window_posts": len(frame),
-        "feed_count": len(feed),
-        "feed": [
-            {
-                "text": display_text(_known(row.get("text")) or "Image-only post"),
-                "time": row["posted_at"].strftime("%Y-%m-%d %H:%M"),
-                "category": "Classification pending",
-                "severity": None,
-                "status": "Origin not assessed",
-                "recycled": False,
-                "image": _thumbnail(str(row["sample_id"]), presentation),
-                "origin_image": None,
-                "origin_event": None,
-                "origin_date": None,
-            }
-            for row in feed.head(8).to_dict("records")
-        ],
+        "feed_count": len(shown),
+        "feed": cards,
     }
 
 
 def _replay_view(event: str, index: int, lens: str, presentation: bool) -> dict:
     source = _aggregates().get(event)
-    if source is None:
+    if _use_preview_timeline(event, source):
         return _preview_replay(event, index, lens, presentation)
     index = min(max(index, 0), len(source.windows) - 1)
     all_windows = _windows(str(source.directory))
